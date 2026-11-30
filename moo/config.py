@@ -71,7 +71,7 @@ ALGO_DEFAULT = {
                 "crossover_rate": 0.9, "mutation_rate": 0.3},
 }
 for _v in ("rand1", "best1", "best1_pareto", "ctb1", "randbest1"):
-    ALGO_DEFAULT[f"pfgmoea_{_v}"] = {"pop_size": 100, "max_gen": 200, "GK": 10, "sigma": 0.01, "F": 0.5, "CR": 0.9}
+    ALGO_DEFAULT[f"pfgmoea_{_v}"] = {"pop_size": 100, "max_gen": 100, "GK": 10, "sigma": 0.01, "F": 0.5, "CR": 0.9}
 
 ALGO_NAMES = list(ALGO_DEFAULT)
 

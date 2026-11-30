@@ -55,14 +55,14 @@ $$
 
 ## 3. Hàm mục tiêu (đa mục tiêu)
 
-**Mục tiêu 1** — tối đa hóa tổng giá trị thông tin thu thập được:
+**Mục tiêu 1**  tối đa hóa tổng giá trị thông tin thu thập được:
 
 $$
 \max f_1 = \sum_{q \in Q} \sum_{i \in V_2} p_i \, z_{iq}
 \tag{36}
 $$
 
-**Mục tiêu 2** — tối thiểu hóa tổng năng lượng tiêu thụ của đội drone:
+**Mục tiêu 2**  tối thiểu hóa tổng năng lượng tiêu thụ của đội drone:
 
 $$
 \min f_2 = \sum_{q \in Q} E_q

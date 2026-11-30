@@ -4,7 +4,6 @@ if _MOO_ROOT not in _sys.path:
     _sys.path.insert(0, _MOO_ROOT)
 import numpy as np
 import random
-from copy import deepcopy
 import multiprocessing
 import sys
 import os
@@ -12,157 +11,148 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/..")
 from moo_algorithm.metric import cal_hv_front
 from population import Population, Individual
 
+# Các hàm dưới đây được vector hóa bằng numpy nhưng cho kết quả giống hệt bản vòng lặp gốc (cùng giá trị, cùng thứ
+# tự cá thể, cùng lượng số ngẫu nhiên tiêu thụ) -> cùng seed cho ra đúng lời giải như trước, chỉ nhanh hơn.
+
+
+def _objectives_matrix(indi_list):
+    return np.asarray([ind.objectives for ind in indi_list], dtype=float)
+
+
+def _dominance_matrix(F):
+    """D[i, j] <=> cá thể i trội cá thể j (giống Individual.dominates, tolerance = 0)."""
+    A, B = F[:, None, :], F[None, :, :]
+    return (A <= B).all(axis=2) & (A < B).any(axis=2)
+
+
 def cal_knee_point(pop):
-    knee_point = np.zeros(len(pop.indivs[0].objectives))
-    m = len(pop.indivs[0].objectives)
-    for i in range(m):
-        knee_point[i] = 1e9
-    for indi in pop.indivs:
-        for i in range(m):
-            knee_point[i] = min(knee_point[i], indi.objectives[i])
-    return knee_point
+    return np.minimum(_objectives_matrix(pop.indivs).min(axis=0), 1e9)
+
 
 def cal_nadir_point(pop):
-    m = len(pop.indivs[0].objectives)
-    nadir_point = np.zeros(m)
-    for i in range(m):
-        nadir_point[i] = -1e9
-    for indi in pop.indivs:
-        for i in range(m):
-            nadir_point[i] = max(nadir_point[i], indi.objectives[i])
-
-    SP = random.sample(pop.indivs, int(len(pop.indivs)/3))
-    NDS_SP = NonDominatedSort(SP)
-    for indi in NDS_SP: 
-        for i in range(m):
-            nadir_point[i] = max(nadir_point[i], indi.objectives[i])
+    nadir_point = np.maximum(_objectives_matrix(pop.indivs).max(axis=0), -1e9)
+    # Bản gốc lấy thêm max trên mặt không trội của một mẫu 1/3 quần thể; mẫu là tập con của quần thể nên không thể
+    # làm nadir tăng -> bỏ phép sắp xếp không trội (O(n^2) + deepcopy), chỉ giữ lời gọi random.sample để chuỗi số
+    # ngẫu nhiên (và do đó kết quả) không đổi.
+    random.sample(pop.indivs, int(len(pop.indivs) / 3))
     return nadir_point
 
-def find_nearest_knee(knee_point, indi_list):
-    min_distance = 1e9
-    nearest_knee = None
-    m = len(indi_list[0].objectives)
-    for indi in indi_list:
-        distance = sum([(knee_point[i] - indi.objectives[i])**2 for i in range(m)])
-        if distance < min_distance:
-            min_distance = distance
-            nearest_knee = indi
-    return nearest_knee
 
 def NonDominatedSort(SP):
-    SP_copy = deepcopy(SP)
-    ParetoFront = []
-    for individual in SP_copy:
-        individual.domination_count = 0
-        individual.dominated_solutions = []
-        for other_individual in SP_copy:
-            if individual.dominates(other_individual):
-                individual.dominated_solutions.append(other_individual)
-            elif other_individual.dominates(individual):
-                individual.domination_count +=1
-        if individual.domination_count ==0:
-            individual.rank = 0
-            ParetoFront.append(individual)
-    return ParetoFront
+    """Các cá thể không bị trội trong SP (theo thứ tự trong SP)."""
+    if not SP:
+        return []
+    D = _dominance_matrix(_objectives_matrix(SP))
+    return [SP[i] for i in np.flatnonzero(~D.any(axis=0))]
+
 
 def Generation_PFG(pop, GK, knee_point, nadir_point, sigma):
-    
-    d = [(nadir_point[j] - knee_point[j] + 2*sigma) / GK for j in range(len(knee_point))]
-    Grid = []
-    for indi in pop.indivs:
-        grid_indi = [(indi.objectives[j] - knee_point[j] + sigma) // d[j] for j in range(len(knee_point))]
-        Grid.append(grid_indi)
+    knee_point = np.asarray(knee_point, dtype=float)
+    d = (np.asarray(nadir_point, dtype=float) - knee_point + 2 * sigma) / GK
+    grid = np.floor_divide(_objectives_matrix(pop.indivs) - knee_point + sigma, d)
     PFG = [[[] for _ in range(GK)] for _ in range(len(knee_point))]
-
-    for idx, indi in enumerate(pop.indivs):
-        for j in range(len(knee_point)):
-            grid_value = int(Grid[idx][j])
-            if 0 <= grid_value < GK:
-                PFG[j][grid_value].append(indi)
+    for j in range(len(knee_point)):
+        cells, col = PFG[j], grid[:, j]
+        for idx in np.flatnonzero((col >= 0) & (col < GK)):
+            cells[int(col[idx])].append(pop.indivs[idx])
     return PFG
 
-def rand_1(indi : Individual, indi1: Individual, indi2: Individual, F, CR):
+
+def fast_nondominated_sort(indi_list):
+    """Các front (danh sách cá thể), thứ tự trong mỗi front giống bản vòng lặp gốc (kể cả front rỗng ở cuối).
+    Gán `rank`; không lưu `dominated_solutions` lên cá thể."""
+    if len(indi_list) == 0:
+        return [[]]
+    D = _dominance_matrix(_objectives_matrix(indi_list))
+    count = D.sum(axis=0)
+    # Bản gốc: q vào front kế tiếp khi duyệt tới kẻ trội cuối cùng của nó trong front hiện tại (p theo thứ tự
+    # front), các q cùng p theo chỉ số tăng -> sắp theo (vị trí kẻ trội cuối, chỉ số).
+    current = np.flatnonzero(count == 0)
+    fronts_idx = [current]
+    while len(current) > 0:
+        sub = D[current]
+        count = count - sub.sum(axis=0)
+        cand = np.flatnonzero((count == 0) & sub.any(axis=0))
+        if len(cand) > 1:
+            last = len(current) - 1 - np.argmax(sub[::-1][:, cand], axis=0)
+            cand = cand[np.lexsort((cand, last))]
+        current = cand
+        fronts_idx.append(current)
+
+    fronts = []
+    for r, idx in enumerate(fronts_idx):
+        front = [indi_list[i] for i in idx]
+        for ind in front:
+            ind.rank = r
+            ind.domination_count = 0
+            ind.dominated_solutions = None
+        fronts.append(front)
+    return fronts
+
+
+def find_nearest_knee(knee_point, indi_list):
+    """Cá thể gần knee_point nhất (khoảng cách Euclid bình phương; hòa -> cá thể đứng trước, như bản gốc)."""
+    diff = np.asarray(knee_point, dtype=float) - _objectives_matrix(indi_list)
+    dist = (diff ** 2).sum(axis=1)
+    i = int(np.argmin(dist))
+    return indi_list[i] if dist[i] < 1e9 else None
+
+
+def _de_trial(base, trial, CR):
+    """Kẹp trial về [-pi, pi] (= Individual.repair) rồi lai nhị thức với base: gen i giữ base[i] nếu
+    random.random() > CR. Gọi random.random() đúng len(base) lần theo thứ tự gen, như vòng lặp gốc."""
     new_indi = Individual()
-    new_indi.chromosome = indi.chromosome + F*(indi1.chromosome - indi2.chromosome)
-    new_indi.repair()
-    for i in range(len(indi.chromosome)):
-        if random.random() > CR:
-            new_indi.chromosome[i] = indi.chromosome[i]
+    trial = np.clip(trial, -np.pi, np.pi)
+    n = len(base)
+    rnd = random.random
+    keep = np.fromiter((rnd() > CR for _ in range(n)), dtype=bool, count=n)
+    trial[keep] = np.asarray(base)[keep]
+    new_indi.chromosome = trial
     return new_indi
+
+
+def rand_1(indi : Individual, indi1: Individual, indi2: Individual, F, CR):
+    return _de_trial(indi.chromosome, indi.chromosome + F*(indi1.chromosome - indi2.chromosome), CR)
 
 def best_1(indi : Individual, indi1: Individual, indi2: Individual, best: Individual, F, CR):
-    new_indi = Individual()
-    new_indi.chromosome = best.chromosome + F*(indi1.chromosome - indi2.chromosome)
-    new_indi.repair()
-    for i in range(len(indi.chromosome)):
-        if random.random() > CR:
-            new_indi.chromosome[i] = indi.chromosome[i]
-    return new_indi
+    return _de_trial(indi.chromosome, best.chromosome + F*(indi1.chromosome - indi2.chromosome), CR)
 
 def current_to_best_1(indi : Individual, indi1: Individual, indi2: Individual, best: Individual, F, CR):
-    new_indi = Individual()
-    new_indi.chromosome = indi.chromosome + F*(best.chromosome - indi.chromosome) + F*(indi1.chromosome - indi2.chromosome)
-    new_indi.repair()
-    for i in range(len(indi.chromosome)):
-        if random.random() > CR:
-            new_indi.chromosome[i] = indi.chromosome[i]
-    return new_indi
+    return _de_trial(indi.chromosome, indi.chromosome + F*(best.chromosome - indi.chromosome)
+                     + F*(indi1.chromosome - indi2.chromosome), CR)
 
 def rand_best_1(indi: Individual, indi1: Individual, best: Individual, F, CR):
-    new_indi = Individual()
-    new_indi.chromosome = indi.chromosome + F*(best.chromosome - indi1.chromosome)
-    new_indi.repair()
-    for i in range(len(indi.chromosome)):
-        if random.random() > CR:
-            new_indi.chromosome[i] = indi.chromosome[i]
-    return new_indi
+    return _de_trial(indi.chromosome, indi.chromosome + F*(best.chromosome - indi1.chromosome), CR)
 
 
 class PFGMOEAPopulation(Population):
     def __init__(self, pop_size):
         super().__init__(pop_size)
         self.ParetoFront = []
+
+
     def fast_nondominated_sort_crowding_distance(self, indi_list):
-        ParetoFront = [[]]
-        for individual in indi_list:
-            individual.domination_count = 0
-            individual.dominated_solutions = []
-            for other_individual in indi_list:
-                if individual.dominates(other_individual):
-                    individual.dominated_solutions.append(other_individual)
-                elif other_individual.dominates(individual):
-                    individual.domination_count += 1
-            if individual.domination_count == 0:
-                individual.rank = 0
-                ParetoFront[0].append(individual)
-        i = 0
-        while len(ParetoFront[i]) > 0:
-            temp = []
-            for individual in ParetoFront[i]:
-                for other_individual in individual.dominated_solutions:
-                    other_individual.domination_count -= 1
-                    if other_individual.domination_count == 0:
-                        other_individual.rank = i + 1
-                        temp.append(other_individual)
-            i = i + 1
-            ParetoFront.append(temp)
+        ParetoFront = fast_nondominated_sort(indi_list)
         for front in ParetoFront:
             self.calculate_crowding_distance(front)
         return ParetoFront
+
     def calculate_crowding_distance(self, front):
+        # front.sort (ổn định) theo từng mục tiêu quyết định thứ tự cá thể về sau -> giữ nguyên cách làm gốc
         if len(front) > 0:
             solutions_num = len(front)
             for individual in front:
                 individual.crowding_distance = 0
+
             for m in range(len(front[0].objectives)):
                 front.sort(key=lambda individual: individual.objectives[m])
                 front[0].crowding_distance = 10 ** 9
                 front[solutions_num - 1].crowding_distance = 10 ** 9
-                m_values = [individual.objectives[m] for individual in front]
-                scale = max(m_values) - min(m_values)
+                scale = front[-1].objectives[m] - front[0].objectives[m]   # = max - min (front đã sắp)
                 if scale == 0: scale = 1
                 for i in range(1, solutions_num - 1):
                     front[i].crowding_distance += (front[i + 1].objectives[m] - front[i - 1].objectives[m]) / scale
+
     # Crowding Operator
     def crowding_operator(self, individual, other_individual):
         if (individual.rank < other_individual.rank) or \
@@ -173,21 +163,25 @@ class PFGMOEAPopulation(Population):
             return -1
 
     def natural_selection(self):
-        self.ParetoFront = self.fast_nondominated_sort_crowding_distance(self.indivs)
+        # Crowding chỉ tính cho các front được xét (bản gốc tính cho mọi front rồi bỏ phần lớn); kết quả như nhau vì
+        # crowding / thứ tự của một front không phụ thuộc front khác, còn các front sau bị loại.
+        fronts = fast_nondominated_sort(self.indivs)
         new_indivs = []
         new_fronts = []
         front_num = 0
-        while len(new_indivs) + len(self.ParetoFront[front_num]) <= self.pop_size:
-            new_indivs.extend(self.ParetoFront[front_num])
-            new_fronts.append(self.ParetoFront[front_num])
+        self.calculate_crowding_distance(fronts[0])
+        while len(new_indivs) + len(fronts[front_num]) <= self.pop_size:
+            new_indivs.extend(fronts[front_num])
+            new_fronts.append(fronts[front_num])
             if len(new_indivs) == self.pop_size:
                 break
             front_num += 1
-        self.calculate_crowding_distance(self.ParetoFront[front_num])
-        self.ParetoFront[front_num].sort(key=lambda individual: individual.crowding_distance, reverse=True)
+            self.calculate_crowding_distance(fronts[front_num])
+        self.calculate_crowding_distance(fronts[front_num])
+        fronts[front_num].sort(key=lambda individual: individual.crowding_distance, reverse=True)
         number_remain = self.pop_size - len(new_indivs)
-        new_indivs.extend(self.ParetoFront[front_num][0:number_remain])
-        new_fronts.append(self.ParetoFront[front_num][0:number_remain])
+        new_indivs.extend(fronts[front_num][0:number_remain])
+        new_fronts.append(fronts[front_num][0:number_remain])
         self.ParetoFront = new_fronts
         self.indivs = new_indivs
 

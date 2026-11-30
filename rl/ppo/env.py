@@ -28,7 +28,12 @@ INFEASIBLE_PENALTY = 1.0
 
 
 class Env:
-    """route_guide / arc_guide / guide_free / blocked: teacher forcing cho toán tử O2/O3 của NSGA-II
+    """INSERT (thuộc tính lớp, đặt theo checkpoint - xem model.PPONet.load):
+        False = nút được chọn nối vào CUỐI sortie đang mở (thứ tự bay = thứ tự chọn; hành vi cũ)
+        True  = nút được chèn vào vị trí RẺ NHẤT (theo năng lượng) của sortie đang mở; đặc trưng / mask tính theo
+                vị trí đó -> mạng chỉ cần chọn TẬP nút, thứ tự bay do môi trường lo (không phí pin vì thứ tự kém).
+                Bước teacher forcing vẫn nối cuối để tái tạo đúng sortie được hướng dẫn.
+    route_guide / arc_guide / guide_free / blocked: teacher forcing cho toán tử O2/O3 của NSGA-II
     (cùng ngữ nghĩa với rl/core/environment.Env). Bước được hướng dẫn áp dụng thẳng, không hỏi mạng, không ghi
     vào quỹ đạo -> chỉ dùng khi giải (record=False), không dùng khi huấn luyện.
         route_guide: [[nút đường của xe k], ...] - đi theo nếu mask cho phép, ngược lại để mạng chọn
@@ -38,6 +43,8 @@ class Env:
     imitate=True: bước được hướng dẫn mà có >= 2 hành động hợp lệ KHÔNG áp dụng thẳng, mà dừng lại với self.obs
         và self.forced = hành động hướng dẫn -> người gọi step(self.forced) để ghi quỹ đạo của một lời giải cho
         trước (học bắt chước elite, xem nsga_ctx.replay)."""
+
+    INSERT = False
 
     def __init__(self, inst, lam, aug=0, route_guide=None, arc_guide=None, guide_free=True, blocked=None,
                  imitate=False):
@@ -75,7 +82,7 @@ class Env:
         if record:
             self.traj.append({**self.obs, "act": int(action), "logp": float(logp), "value": float(value), "r": 0.0})
         self._acc = 0.0
-        self._apply(int(action))
+        self._apply(int(action), append=self.forced is not None and int(action) == self.forced)
         self._advance()
         if record:
             self.traj[-1]["r"] += self._acc
@@ -90,7 +97,7 @@ class Env:
                 if self.imitate and int(mask.sum()) > 1:
                     self.obs, self.forced = self._observe(mask), g
                     return
-                self._apply(g)
+                self._apply(g, append=True)
                 continue
             if self.stage == 2 and self.blocked.any():
                 mask[:self.n] &= ~self.blocked
@@ -126,9 +133,27 @@ class Env:
             lst = sorted(self.arc_guide[(k, idx)], key=lambda s: s[0])
             seq = lst[self.m] if self.m < len(lst) else []
         pos = len(self.seq)
-        if pos < len(seq) and mask[seq[pos]]:
-            return int(seq[pos])
+        if pos < len(seq):
+            if not self.INSERT:
+                if mask[seq[pos]]:
+                    return int(seq[pos])
+            else:
+                # bước dẫn nối cuối. Sortie dựng bằng phép chèn có thể có tiền tố vượt pin (tiền tố ngắn hơn ->
+                # lơ lửng lâu hơn) dù cả sortie khả thi -> kiểm tra CẢ sortie một lần ở nút đầu tiên.
+                if pos == 0:
+                    self._gok = self._seq_ok(seq)
+                if (self._gok and self.avail[seq[pos]]) or self._mask2(append=True)[seq[pos]]:
+                    return int(seq[pos])
         return n if self.seq else n + 1            # đóng sortie / sang cung kế tiếp
+
+    def _seq_ok(self, seq):
+        """Cả sortie `seq` (theo đúng thứ tự) đặt được lên cung hiện tại: nút còn trống, pin, khung T."""
+        if not all(self.avail[x] for x in seq):
+            return False
+        k, idx, a, b, tg = self._arc()
+        F, E, _, _ = sortie_metrics(self.P, list(seq), a, b, tg)
+        dur = self.st.dur[k][idx]
+        return E <= self.P.theta + 1e-6 and self.st.used[k] - dur + max(dur, F) <= self.P.T + EPS
 
     # ------------------------------------------------------------------ mask
     def _mask(self):
@@ -147,33 +172,49 @@ class Env:
         nl = self.st.nl[k]
         return k, idx, nl[idx], nl[idx + 1], self.st.tG[k][idx]
 
-    def _cand2(self):
-        """F, E, thời gian dùng của xe nếu thêm từng nút vào sortie đang mở."""
+    def _cand2(self, append=None):
+        """F, E, thời gian dùng của xe nếu thêm từng nút vào sortie đang mở (nối cuối hoặc chèn rẻ nhất).
+        Với chèn: self._pos[x] = vị trí chèn rẻ nhất (theo E) của nút x."""
         I, P = self.I, self.P
         k, idx, a, b, tg = self._arc()
-        l = self.seq[-1] if self.seq else a
-        F = self.Fp + I.ut[l] + I.sv + I.ut[:, b]
-        E = (self.Efp + I.ee[l] + I.ee[:, b] + P.p_srv * (self.ssum + I.sv)
-             + P.p_hover * np.maximum(0.0, tg - F))
         dur = self.st.dur[k][idx]
+        if append is None:
+            append = not self.INSERT
+        if append:
+            l = self.seq[-1] if self.seq else a
+            F = self.Fp + I.ut[l] + I.sv + I.ut[:, b]
+            E = (self.Efp + I.ee[l] + I.ee[:, b] + P.p_srv * (self.ssum + I.sv)
+                 + P.p_hover * np.maximum(0.0, tg - F))
+        else:
+            prev = np.array([a] + self.seq)
+            nxt = np.array(self.seq + [b])
+            Fc, Efc = (self.Fc, self.Efc) if self.seq else (I.ut[a, b], I.ee[a, b])
+            dF = I.ut[prev] + I.ut[:, nxt].T - I.ut[prev, nxt][:, None]          # [L+1, n]
+            dE = I.ee[prev] + I.ee[:, nxt].T - I.ee[prev, nxt][:, None]
+            Fp = Fc + dF + I.sv[None, :]
+            Ep = (Efc + dE + P.p_srv * (self.ssum + I.sv)[None, :]
+                  + P.p_hover * np.maximum(0.0, tg - Fp))
+            self._pos = Ep.argmin(0)
+            col = np.arange(self.n)
+            F, E = Fp[self._pos, col], Ep[self._pos, col]
         used = self.st.used[k] - dur + np.maximum(dur, F)
         return F, E, used
 
-    def _mask2(self):
+    def _mask2(self, append=None):
         P, n = self.P, self.n
         m = np.zeros(n + 2, bool)
-        _, E, used = self._cand2()
+        _, E, used = self._cand2(append)
         m[:n] = self.avail & (E <= P.theta + 1e-6) & (used <= P.T + EPS)
         m[n] = len(self.seq) > 0
         m[n + 1] = len(self.seq) == 0
         return m
 
     # ------------------------------------------------------------------ chuyển trạng thái
-    def _apply(self, a):
+    def _apply(self, a, append=False):
         if self.stage == 1:
             self._apply1(a)
         else:
-            self._apply2(a)
+            self._apply2(a, append)
 
     def _apply1(self, a):
         I, P, n = self.I, self.P, self.n
@@ -217,17 +258,32 @@ class Env:
 
     def _reset_seq(self):
         self.seq, self.Fp, self.Efp, self.ssum = [], 0.0, 0.0, 0.0
+        self.Fc, self.Efc, self.last = 0.0, 0.0, None   # chế độ chèn: F / E bay của sortie ĐÃ khép (về b)
 
-    def _apply2(self, a):
+    def _apply2(self, a, append=False):
         I, P, n = self.I, self.P, self.n
         k, idx, la, lb, tg = self._arc()
         w1, w2 = self.lam
         if a < n:
-            l = self.seq[-1] if self.seq else la
-            self.Fp += I.ut[l, a] + I.sv[a]
-            self.Efp += I.ee[l, a]
-            self.ssum += I.sv[a]
-            self.seq.append(a)
+            if self.INSERT:
+                if append or not self.seq:
+                    pos = len(self.seq)
+                else:
+                    self._cand2(append=False)
+                    pos = int(self._pos[a])
+                nl = [la] + self.seq + [lb]
+                p, q = nl[pos], nl[pos + 1]
+                self.Fc = ((self.Fc if self.seq else I.ut[la, lb]) + I.ut[p, a] + I.ut[a, q] - I.ut[p, q] + I.sv[a])
+                self.Efc = ((self.Efc if self.seq else I.ee[la, lb]) + I.ee[p, a] + I.ee[a, q] - I.ee[p, q])
+                self.ssum += I.sv[a]
+                self.seq.insert(pos, a)
+                self.last = a
+            else:
+                l = self.seq[-1] if self.seq else la
+                self.Fp += I.ut[l, a] + I.sv[a]
+                self.Efp += I.ee[l, a]
+                self.ssum += I.sv[a]
+                self.seq.append(a)
             self.avail[a] = False
             self.blocked[a] = False
             self._acc += w1 * I.profit[a] / P.f1_ref
@@ -269,7 +325,7 @@ class Env:
             glob[9] = self.unvisited.sum() / max(1, P.num_road)
         else:
             k, idx, a, b, tg = self._arc()
-            cur = self.seq[-1] if self.seq else a
+            cur = (self.last if self.INSERT else self.seq[-1]) if self.seq else a
             _, E, used = self._cand2()
             slack = max(T - self.st.used[k], 1e-9)
             dyn[:, 0] = self.avail

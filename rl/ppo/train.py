@@ -3,7 +3,10 @@
 Mỗi vòng:
   1. Lấy `batch_inst` instance từ tập train (sinh bằng data/data.py, seed >= data_seed, không trùng bộ test 42-46).
   2. Mỗi instance chạy `n_traj` quỹ đạo on-policy, mỗi quỹ đạo một lambda = (w, 1-w), w ~ U(0,1), phép D4 ngẫu nhiên.
-  3. GAE(gamma, gae_lambda) trên phần thưởng dày (tổng có trọng số) của env.py; chuẩn hóa lợi thế trên toàn batch.
+  3. GAE(gamma, gae_lambda) trên phần thưởng dày (tổng có trọng số) của env.py; chuẩn hóa lợi thế THEO TỪNG
+     INSTANCE (--adv-norm instance, mặc định) - instance có thang phần thưởng nhỏ (vd phân bố R: f1 tối đa ~0.2 F1_REF)
+     không bị instance thang lớn (phân bố C) lấn át gradient; --adv-norm batch = cách cũ (chuẩn hóa chung cả batch).
+     Instance lấy theo trọng số kích thước (--size-weights, vd 1 1 1 3 -> ưu tiên L100).
   4. `epochs` lượt, minibatch `mb` bước (theo từng instance, encoder chạy lại mỗi minibatch):
         L = -mean min(r A, clip(r, 1-eps, 1+eps) A) + vf_coef * mean (V - R)^2 - c_H * mean H(pi)
      dừng sớm khi KL xấp xỉ > target_kl. c_H giảm tuyến tính về 0.
@@ -31,6 +34,7 @@ import torch
 
 from .common import N_AUG, Instance, das_dennis, gen_train_data, hv_norm, load_config, nondominated, rl_path, set_seed
 from .env import Env
+from . import model as _m
 from .model import PPONet, collate, encode_instance, rollout
 
 
@@ -60,8 +64,9 @@ def pack(inst, envs):
     if not steps:
         return None
     bt = collate(steps)
-    f = lambda k: torch.tensor([s[k] for s in steps], dtype=torch.float32)
-    return {"inst": inst, "bt": bt, "act": torch.tensor([s["act"] for s in steps]), "old_lp": f("logp"),
+    dev = _m.DEVICE
+    f = lambda k: torch.tensor([s[k] for s in steps], dtype=torch.float32, device=dev)
+    return {"inst": inst, "bt": bt, "act": torch.tensor([s["act"] for s in steps], device=dev), "old_lp": f("logp"),
             "old_v": f("value"), "adv": f("adv"), "ret": f("ret"), "n": len(steps)}
 
 
@@ -79,7 +84,7 @@ def ppo_update(net, opt, data, args, c_h, rng):
         kl_sum, cnt = 0.0, 0
         for di in rng.permutation(len(data)):
             d = data[di]
-            perm = torch.from_numpy(rng.permutation(d["n"]))
+            perm = torch.from_numpy(rng.permutation(d["n"])).to(_m.DEVICE)
             for s in range(0, d["n"], args.mb):
                 idx = perm[s:s + args.mb]
                 H = encode_instance(net, d["inst"], grad=True)
@@ -167,7 +172,12 @@ def build_parser():
     p.add_argument("--eval-every", type=int)
     p.add_argument("--log-every", type=int)
     p.add_argument("--seed", type=int)
-    p.set_defaults(**{"data_dir": "ppo/data", "sizes": ["S10", "S20", "S30", "L100"], "count": 10,
+    p.add_argument("--device", default="auto", help="auto | cpu | cuda (mạng + cập nhật PPO chạy trên GPU; env vẫn trên CPU)")
+    p.add_argument("--insert", action=argparse.BooleanOptionalAction,
+                   help="dựng sortie bằng chèn rẻ nhất (--no-insert = nối cuối như bản cũ)")
+    p.add_argument("--adv-norm", choices=["instance", "batch"], help="chuẩn hóa lợi thế theo instance / cả batch")
+    p.add_argument("--size-weights", type=float, nargs="+", help="trọng số lấy mẫu mỗi kích thước (theo --sizes)")
+    p.set_defaults(**{"insert": True, "adv_norm": "instance", "size_weights": None, "data_dir": "ppo/data", "sizes": ["S10", "S20", "S30", "L100"], "count": 10,
                       "data_seed": 1000, "iters": 300, "batch_inst": 4, "n_traj": 32, "lr": 1e-4, "epochs": 4,
                       "mb": 512, "clip": 0.2, "vclip": 0.0, "vf_coef": 0.5, "ent": 0.01, "gamma": 1.0,
                       "gae_lambda": 0.95, "target_kl": 0.03, "grad_clip": 1.0, "d": 128, "layers": 3, "heads": 8,
@@ -185,6 +195,8 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
     set_seed(args.seed)
+    dev = _m.set_device(args.device)
+    print(f"device={dev}" + (f" ({torch.cuda.get_device_name(0)})" if dev.type == "cuda" else ""), flush=True)
     rng = np.random.default_rng(args.seed)
     data_dir = rl_path(args.data_dir)
     args.out, args.init = rl_path(args.out), rl_path(args.init)
@@ -204,6 +216,19 @@ def main(argv=None):
         net, _ = PPONet.load(args.init)
     else:
         net = PPONet(d=args.d, layers=args.layers, heads=args.heads, ffn=args.ffn)
+    net.to(dev)
+    Env.INSERT = bool(args.insert)          # sau PPONet.load (load đặt theo checkpoint khởi tạo)
+    by_size = {sz: [f for f in train_files if Path(f).parent.name == f"N{sz[1:]}" and Path(f).parent.parent.name == sz[0]]
+               for sz in args.sizes}
+    sw = np.array(args.size_weights if args.size_weights else [1.0] * len(args.sizes), dtype=float)
+    if len(sw) != len(args.sizes):
+        raise SystemExit("--size-weights phải có cùng số phần tử với --sizes")
+    sw = sw / sw.sum()
+    print(f"insert={Env.INSERT} adv_norm={args.adv_norm} size_weights={dict(zip(args.sizes, sw.round(3)))}", flush=True)
+
+    def pick():
+        lst = by_size[args.sizes[int(rng.choice(len(args.sizes), p=sw))]]
+        return lst[int(rng.integers(len(lst)))]
     opt = torch.optim.Adam(net.parameters(), lr=args.lr)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -221,7 +246,7 @@ def main(argv=None):
         c_h = args.ent * max(0.0, 1.0 - (it - 1) / max(1, args.iters))
         data, rets, f1n, f2n, infeas = [], [], [], [], []
         for _ in range(args.batch_inst):
-            inst = get(train_files[int(rng.integers(len(train_files)))])
+            inst = get(pick())
             envs = collect(net, inst, args.n_traj, rng)
             gae(envs, args.gamma, args.gae_lambda)
             d = pack(inst, envs)
@@ -235,10 +260,14 @@ def main(argv=None):
                     f1n.append(1.0 - o1)
                     f2n.append(o2)
         if data:
-            allv = torch.cat([d["adv"] for d in data])
-            m, s = allv.mean(), allv.std() + 1e-8
-            for d in data:
-                d["adv"] = (d["adv"] - m) / s
+            if args.adv_norm == "instance":
+                for d in data:
+                    d["adv"] = (d["adv"] - d["adv"].mean()) / (d["adv"].std() + 1e-8) if d["n"] > 1 else d["adv"] * 0
+            else:
+                allv = torch.cat([d["adv"] for d in data])
+                m, s = allv.mean(), allv.std() + 1e-8
+                for d in data:
+                    d["adv"] = (d["adv"] - m) / s
             st = ppo_update(net, opt, data, args, c_h, rng)
         else:
             st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0}

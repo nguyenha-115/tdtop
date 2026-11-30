@@ -20,6 +20,15 @@ from .common import N_AUG, STATIC_DIM
 from .env import DYN, GLOB
 
 NEG = -1e9
+DEVICE = torch.device("cpu")     # đặt bằng set_device() (ppo/train.py --device cuda); solve/nsga_ctx luôn chạy CPU
+
+
+def set_device(name="auto"):
+    global DEVICE
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    DEVICE = torch.device(name)
+    return DEVICE
 
 
 class PPONet(nn.Module):
@@ -55,7 +64,7 @@ class PPONet(nn.Module):
     def forward(self, H, bt):
         Ha = H[bt["aug"]]                                                   # [B, n, d]
         B = Ha.shape[0]
-        ar = torch.arange(B)
+        ar = torch.arange(B, device=H.device)
         se = self.stage(bt["stage"])                                        # [B, d]
         keys = torch.cat([Ha + self.dyn(bt["dyn"]), self.spec[None] + se[:, None, :]], 1)   # [B, n+2, d]
         c = self.ctx(torch.cat([Ha.mean(1), Ha[ar, bt["cur"]], Ha[ar, bt["a"]], Ha[ar, bt["b"]],
@@ -69,11 +78,16 @@ class PPONet(nn.Module):
         return logp, v
 
     def save(self, path, extra=None):
-        torch.save({"cfg": self.cfg, "state": self.state_dict(), "algo": "ppo", **(extra or {})}, path)
+        from .env import Env
+        torch.save({"cfg": self.cfg, "state": {k: v.detach().cpu() for k, v in self.state_dict().items()}, "algo": "ppo", "insert": Env.INSERT,
+                    **(extra or {})}, path)
 
     @staticmethod
     def load(path):
+        """Nạp mạng và đặt chế độ dựng sortie của Env theo checkpoint (checkpoint cũ không có khóa -> nối cuối)."""
+        from .env import Env
         ck = torch.load(path, map_location="cpu", weights_only=False)
+        Env.INSERT = bool(ck.get("insert", False))
         net = PPONet(**ck["cfg"])
         missing, unexpected = net.load_state_dict(ck["state"], strict=False)
         bad = [k for k in missing if not k.startswith("adapter.")] + list(unexpected)
@@ -115,14 +129,15 @@ class Adapter(nn.Module):
 def collate(obs):
     t = lambda key, dt: torch.as_tensor(np.stack([o[key] for o in obs]) if isinstance(obs[0][key], np.ndarray)
                                         else np.array([o[key] for o in obs]), dtype=dt)
-    return {"stage": t("stage", torch.long), "cur": t("cur", torch.long), "a": t("a", torch.long),
-            "b": t("b", torch.long), "aug": t("aug", torch.long), "dyn": t("dyn", torch.float32),
-            "glob": t("glob", torch.float32), "mask": t("mask", torch.bool)}
+    out = {"stage": t("stage", torch.long), "cur": t("cur", torch.long), "a": t("a", torch.long),
+           "b": t("b", torch.long), "aug": t("aug", torch.long), "dyn": t("dyn", torch.float32),
+           "glob": t("glob", torch.float32), "mask": t("mask", torch.bool)}
+    return {k: v.to(DEVICE) for k, v in out.items()} if DEVICE.type != "cpu" else out
 
 
 def encode_instance(net, inst, n_aug=N_AUG, grad=False):
     with torch.set_grad_enabled(grad):
-        return net.encode(torch.from_numpy(inst.static_aug(n_aug)))
+        return net.encode(torch.from_numpy(inst.static_aug(n_aug)).to(DEVICE))
 
 
 @torch.no_grad()

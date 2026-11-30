@@ -21,12 +21,15 @@ Với mỗi instance:
   moo/result/compare/<tên>.csv          từng instance x thuật toán
   moo/result/compare/<tên>_summary.csv  trung bình theo nhóm (subfolder) và theo loại phân bố (C/R/RC)
   In: bảng trung bình, thứ hạng trung bình, số instance thắng, kiểm định Wilcoxon cặp đôi (HV, IGD).
-  --plot : vẽ chồng mặt Pareto + hội tụ HV vào moo/img/compare/<subfolder>/<instance>_compare.png
+  Hình HV trung bình của cả thư mục (mặc định, tắt bằng --no-plot):
+     moo/img/compare/<subfolder>/<tên>_hv_mean_<x>.png
+     trái: hội tụ HV trung bình qua mọi instance (± độ lệch chuẩn), trục x theo --x (gen/evals/time)
+     phải: HV cuối trung bình theo thuật toán (HV chuẩn hóa chung và HV_file)
   --run  : chạy lại các thuật toán qua utils.py (cùng seed / tham số) trước khi so sánh.
 
 Ví dụ (từ thư mục moo):
     python compare.py --subfolder S/N10
-    python compare.py --subfolder S/N10 --algo nsga2 moead --plot --x evals
+    python compare.py --subfolder S/N10 --algo nsga2 moead --x evals
     python compare.py --subfolder S/N10 --algo nsga2 moead mode --run --time-limit 60 --seed 42
     python compare.py --algo nsga2 moead --out all_nsga2_moead.csv
 """
@@ -205,45 +208,92 @@ def compare_instance(results):
 # ====================================================================
 # Vẽ
 # ====================================================================
-def plot_instance(results, sub, name, img_root: Path, x_axis="gen"):
+def hv_curve(res, x_axis="gen"):
+    """(x, hv) lịch sử HV của một lần chạy, x tăng dần."""
+    field = {"gen": None, "evals": "evaluations", "time": "time"}[x_axis]
+    hist = res.get("history", {}) or {}
+    xs, ys = [], []
+    for k in sorted(hist, key=int):
+        h = hist[k]
+        x = int(k) if field is None else h.get(field)
+        if x is None or h.get("hypervolume") is None:
+            continue
+        xs.append(float(x))
+        ys.append(float(h["hypervolume"]))
+    xs, ys = np.array(xs), np.array(ys)
+    order = np.argsort(xs, kind="stable")
+    return xs[order], ys[order]
+
+
+def mean_hv_curve(curves, n_grid=300, discrete=False):
+    """Trung bình HV của nhiều instance trên lưới x chung.
+    Tại x: HV = giá trị ghi gần nhất có x_k <= x (instance đã dừng giữ nguyên HV cuối);
+    trước điểm ghi đầu tiên của instance thì bỏ qua instance đó (NaN)."""
+    curves = [(x, y) for x, y in curves if len(x)]
+    if not curves:
+        return None
+    x_max = max(x[-1] for x, _ in curves)
+    x_min = min(x[0] for x, _ in curves)
+    grid = np.arange(int(x_min), int(x_max) + 1, dtype=float) if discrete \
+        else np.linspace(x_min, x_max, n_grid)
+    M = np.full((len(curves), len(grid)), np.nan)
+    for i, (x, y) in enumerate(curves):
+        idx = np.searchsorted(x, grid, side="right") - 1
+        ok = idx >= 0
+        M[i, ok] = y[idx[ok]]
+    with np.errstate(all="ignore"):
+        mean = np.nanmean(M, axis=0)
+        std = np.nanstd(M, axis=0)
+    return grid, mean, std
+
+
+def plot_mean_hv(all_results, df, title, out_path: Path, x_axis="gen"):
+    """all_results: {algo: [json của từng instance]}. Vẽ HV trung bình của cả thư mục:
+    trái = hội tụ HV trung bình (± độ lệch chuẩn), phải = HV cuối trung bình (chuẩn hóa chung + HV_file)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    field, xlabel = {"gen": (None, "Thế hệ"), "evals": ("evaluations", "Số lần đánh giá"),
-                     "time": ("time", "Thời gian (s)")}[x_axis]
-    stem = Path(name).stem
-    out = img_root / "compare" / sub
-    out.mkdir(parents=True, exist_ok=True)
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(15, 5.5))
-    for ci, (algo, res) in enumerate(results.items()):
+    xlabel = {"gen": "Thế hệ", "evals": "Số lần đánh giá", "time": "Thời gian (s)"}[x_axis]
+    algos = list(all_results)
+    n_inst = len(next(iter(all_results.values()), []))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(15, 5.5), gridspec_kw={"width_ratios": [1.6, 1]})
+
+    for ci, algo in enumerate(algos):
         c = COLORS[ci % len(COLORS)]
-        pts = front_array(res)
-        if len(pts):
-            pts = pts[np.lexsort((-pts[:, 0], pts[:, 1]))]
-            ax.plot(pts[:, 1], pts[:, 0], "-", color=c, lw=1, alpha=0.5, drawstyle="steps-post")
-            ax.scatter(pts[:, 1], pts[:, 0], s=26, color=c, edgecolors="k", linewidths=0.4, zorder=3,
-                       label=f"{algo.upper()} ({len(pts)} nghiệm, t={res.get('time', 0):.1f}s)")
-        hist = res.get("history", {})
-        keys = sorted(hist, key=int)
-        if keys:
-            x = [int(k) if field is None else hist[k].get(field) for k in keys]
-            bx.plot(x, [hist[k]["hypervolume"] for k in keys], color=c, lw=2,
-                    label=f"{algo.upper()} (cuối = {hist[keys[-1]]['hypervolume']:.5f})")
-    ax.set_xlabel("f2 - Tổng năng lượng UAV (Wh)  ↓")
-    ax.set_ylabel("f1 - Tổng giá trị thông tin  ↑")
-    ax.set_title(f"Mặt Pareto - {stem}")
-    bx.set_xlabel(xlabel)
-    bx.set_ylabel("Hypervolume (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF)")
-    bx.set_title(f"Hội tụ HV - {stem}")
-    for z in (ax, bx):
-        z.grid(alpha=0.3)
-        z.legend(loc="lower right", fontsize=8)
+        mc = mean_hv_curve([hv_curve(r, x_axis) for r in all_results[algo]], discrete=(x_axis == "gen"))
+        if mc is None:
+            continue
+        grid, mean, _ = mc
+        ax.plot(grid, mean, color=c, lw=2, label=f"{algo.upper()} (cuối = {mean[-1]:.5f})")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("HV trung bình (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF)")
+    ax.set_title(f"Hội tụ HV trung bình - {title} ({n_inst} instance)")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="lower right", fontsize=8)
+
+    # HV cuối trung bình (chuẩn hóa chung theo từng instance) — trục y thu hẹp để thấy chênh lệch
+    hv = df.groupby("algo")["HV"].mean().reindex(algos)
+    xpos = np.arange(len(algos))
+    bars = bx.bar(xpos, hv, 0.6, color=[COLORS[i % len(COLORS)] for i in range(len(algos))],
+                  edgecolor="k", linewidth=0.5)
+    for b, v in zip(bars, hv):
+        if np.isfinite(v):
+            bx.text(b.get_x() + b.get_width() / 2, v, f"{v:.4f}", ha="center", va="bottom", fontsize=8)
+    lo, hi = np.nanmin(hv), np.nanmax(hv)
+    pad = max(hi - lo, 1e-4)
+    bx.set_ylim(lo - 0.6 * pad, hi + 0.35 * pad)
+    bx.set_xticks(xpos)
+    bx.set_xticklabels([a.upper() for a in algos], rotation=30, ha="right")
+    bx.set_ylabel("HV trung bình (chuẩn hóa chung, ref 1.1)")
+    bx.set_title(f"HV cuối trung bình - {title}")
+    bx.grid(alpha=0.3, axis="y")
+
     fig.tight_layout()
-    p = out / f"{stem}_compare.png"
-    fig.savefig(p, dpi=150)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
     plt.close(fig)
-    print(f"  ✔ Saved {p}")
+    print(f"\n✔ Saved {out_path}")
 
 
 # ====================================================================
@@ -353,8 +403,9 @@ def main(argv=None):
     ap.add_argument("--data-root", type=str, default=str(DATA_ROOT))
     ap.add_argument("--img-root", type=str, default=str(IMG_ROOT))
     ap.add_argument("--out", type=str, default=None, help="Tên file CSV trong result/compare (mặc định theo subfolder)")
-    ap.add_argument("--plot", action="store_true", help="Vẽ chồng mặt Pareto + hội tụ HV cho từng instance")
-    ap.add_argument("--x", type=str, default="gen", choices=["gen", "evals", "time"], help="Trục x hình hội tụ HV")
+    ap.add_argument("--no-plot", action="store_true", help="Không vẽ biểu đồ HV trung bình của cả thư mục")
+    ap.add_argument("--x", type=str, default="gen", choices=["gen", "evals", "time"],
+                    help="Trục x hình hội tụ HV trung bình")
     ap.add_argument("--run", action="store_true", help="Chạy lại các thuật toán (utils.py) trước khi so sánh")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--time-limit", type=float, default=None)
@@ -387,8 +438,11 @@ def main(argv=None):
     print(f"So sánh {', '.join(a.upper() for a in args.algo)} trên {len(items)} instance\n")
 
     rows = []
+    all_results = {a: [] for a in args.algo}
     for sub, name in items:
         results = {a: load(root, a, sub, name) for a in args.algo}
+        for a in args.algo:
+            all_results[a].append(results[a])
         inst_rows = compare_instance(results)
         for r in inst_rows:
             r.update(group=sub, instance=Path(name).stem, type=instance_type(name))
@@ -397,8 +451,6 @@ def main(argv=None):
             line = "  ".join(f"{r['algo']}: HV={r['HV']:.4f} IGD={r['IGD']:.4f} C={r['C']:.2f} n={r['size']}"
                              for r in inst_rows)
             print(f"{sub}/{name}:  {line}")
-        if args.plot:
-            plot_instance(results, sub, name, Path(args.img_root), args.x)
 
     if not rows:
         print("Không có nghiệm khả thi nào.")
@@ -412,6 +464,11 @@ def main(argv=None):
     df.to_csv(out, index=False, encoding="utf-8-sig")
     print(f"\nSaved {out}")
     summarize(df, args.algo, out.with_name(f"{out.stem}_summary.csv"))
+
+    if not args.no_plot:
+        title = args.subfolder or "all"
+        img_dir = Path(args.img_root) / "compare" / (args.subfolder or "")
+        plot_mean_hv(all_results, df, title, img_dir / f"{out.stem}_hv_mean_{args.x}.png", args.x)
 
 
 if __name__ == "__main__":

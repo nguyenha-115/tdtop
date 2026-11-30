@@ -301,22 +301,27 @@ class State:
     def refresh(self):
         """Tính lại dur, used, cnt, served, profit, energy từ sorties."""
         P = self.P
+        pr = P.profit
         served, E, prof = set(), 0.0, 0
         for k in range(P.num_trucks):
             c = 0
+            durk, tGk = self.dur[k], self.tG[k]
             for idx, lst in enumerate(self.sorties[k]):
-                d = self.tG[k][idx]
-                for s in lst:
-                    c += 1
-                    E += s["E"]
-                    if s["F"] > d:
-                        d = s["F"]
-                    for n in s["seq"]:
-                        served.add(n)
-                        prof += P.profit[n]
-                self.dur[k][idx] = d
+                d = tGk[idx]
+                if lst:
+                    for s in lst:
+                        E += s["E"]
+                        F = s["F"]
+                        if F > d:
+                            d = F
+                        seq = s["seq"]
+                        served.update(seq)
+                        for n in seq:
+                            prof += pr[n]
+                    c += len(lst)
+                durk[idx] = d
             self.cnt[k] = c
-            self.used[k] = sum(self.dur[k])
+            self.used[k] = sum(durk)
         self.served, self.energy, self.profit = served, E, prof
 
     def all_sorties(self):

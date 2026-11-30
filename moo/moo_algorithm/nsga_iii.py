@@ -5,6 +5,7 @@ if _MOO_ROOT not in _sys.path:
 import multiprocessing
 import os
 import sys
+from copy import deepcopy
 from functools import lru_cache
 from population import Population, Individual
 import random
@@ -143,16 +144,19 @@ def fast_nondominated_sort(indi_list):
     D = (A <= B).all(axis=2) & (A < B).any(axis=2)  # D[i, j] <=> i trội j
     count = D.sum(axis=0)
 
+    # Bóc từng front bằng phép toán ma trận. Thứ tự trong front kế tiếp giống bản vòng lặp gốc: q được thêm khi
+    # duyệt tới kẻ trội cuối cùng của nó trong front hiện tại (p theo thứ tự front), các q cùng p theo chỉ số tăng.
     current = np.flatnonzero(count == 0)
     fronts_idx = [current]
     while len(current) > 0:
-        nxt = []
-        for p in current:
-            qs = np.flatnonzero(D[p])
-            if len(qs):
-                count[qs] -= 1
-                nxt.extend(qs[count[qs] == 0].tolist())
-        current = np.asarray(nxt, dtype=int)
+        sub = D[current]                                   # (|front|, n)
+        count = count - sub.sum(axis=0)
+        cand = np.flatnonzero((count == 0) & sub.any(axis=0))
+        if len(cand) > 1:
+            m = len(current)
+            last = m - 1 - np.argmax(sub[::-1][:, cand], axis=0)   # vị trí kẻ trội cuối cùng trong front
+            cand = cand[np.lexsort((cand, last))]
+        current = cand
         fronts_idx.append(current)
 
     ParetoFront = []
@@ -172,6 +176,27 @@ class NSGAIIIPopulation(Population):
         self.ParetoFront = []
     def fast_nondominated_sort(self):
         self.ParetoFront = fast_nondominated_sort(self.indivs)
+
+    def gen_offspring(self, problem, crossover_operator, mutation_operator, crossover_rate, mutation_rate):
+        """Như Population.gen_offspring, nhưng thay np.random.choice(self.indivs, 2, replace=False) (mỗi lần dựng
+        mảng object từ cả quần thể) bằng đúng phép nó dùng bên trong - permutation(n)[:2] - cùng chuỗi số ngẫu nhiên."""
+        indivs = self.indivs
+        n = len(indivs)
+        rand, perm = np.random.rand, np.random.permutation
+        offspring = []
+        for _ in range(self.pop_size):
+            i1, i2 = perm(n)[:2]
+            parent1, parent2 = indivs[i1], indivs[i2]
+            if rand() < crossover_rate:
+                off1, off2 = crossover_operator(problem, parent1, parent2)
+            else:
+                off1, off2 = deepcopy(parent1), deepcopy(parent2)
+            if rand() < mutation_rate:
+                off1 = mutation_operator(problem, off1)
+                off2 = mutation_operator(problem, off2)
+            offspring.append(off1)
+            offspring.append(off2)
+        return offspring
 
     def natural_selection(self):
         self.indivs = sel_nsga_iii(self.indivs, self.pop_size)

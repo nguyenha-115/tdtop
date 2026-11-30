@@ -203,6 +203,10 @@ def make_children(ctx, pop, archive, counts, args, Lam):
         for s in ops.o5_pareto_ladder(ctx, sparse_parents(ctx, archive, pop, n_par), args.o5_steps):
             s.op = "O5"
             kids.append(s)
+    if counts.get("O6", 0):   # GA kiểu NSGA-II của moo: cặp cha ngẫu nhiên, lai ghép + đột biến + giải mã
+        for s in ops.o6_ga(ctx, pop, counts["O6"], args.ga_cx, args.ga_mut):
+            s.op = "O6"
+            kids.append(s)
     return kids
 
 
@@ -265,14 +269,35 @@ def run(P, policy, args, cfg, log=print):
     opt = torch.optim.Adam(policy.decoder_params(), lr=args.online_lr) if online and not is_ppo(policy) else None
 
     pop = init_population(ctx, args.pop, Lam)
+    archive = Archive()     # archive dẫn hướng của NSGA-II + RL (dùng cho O1, O5, tín dụng toán tử)
+    # O6 (GA kiểu moo):
+    #   island: đảo GA riêng (RNG riêng, quần thể riêng ga_pop, khởi tạo heuristic nếu init_heur), mỗi thế hệ lấy cha
+    #           từ đảo + quần thể RL (di cư một chiều), con chỉ vào đảo và archive kết quả -> quỹ đạo O1-O5 giữ
+    #           nguyên, archive kết quả = archive RL hợp đảo GA => HV không bao giờ thấp hơn khi không có O6
+    #   shared: ga_n con / thế hệ vào thẳng quần thể RL (ga_n = 0: chia ngân sách pop qua bộ chọn thích nghi)
+    island_mode = "O6" in args.ops and args.ga_mode == "island"
+    if args.init_heur and not island_mode:   # khởi tạo heuristic kiểu moo bổ sung thẳng cho quần thể RL
+        sigs0 = {s.sig for s in pop}
+        heur = [s for s in ops.heuristic_init(ctx, args.pop) if s.feasible and s.sig not in sigs0]
+        archive.add(heur)
+        pop = nsga2_select(pop + heur, args.pop) if pop else heur[:args.pop]
     if not pop:
         raise RuntimeError("không sinh được lời giải khả thi nào")
-    archive = Archive()
     archive.add(pop)
     rank_crowd(pop)
-    hist = [(0, archive.hv(), len(archive.sols), time.time() - t0)]
-    selector = OperatorSelector(args.ops)
-    log(f"gen 0: |P|={len(pop)} |A|={len(archive.sols)} HV={hist[0][1]:.4f}")
+    out = Archive()         # archive kết quả = archive RL (+ đảo GA ở chế độ island)
+    out.add(archive.sols)
+    if island_mode:
+        gctx = SimpleNamespace(inst=inst, rng=np.random.default_rng(args.seed + 7919))
+        island = [s for s in (ops.heuristic_init(gctx, args.pop) if args.init_heur else []) if s.feasible]
+        out.add(island)
+        island = nsga2_select(island, args.ga_pop) if len(island) > args.ga_pop else island
+        isigs = {s.sig for s in island}
+    hist = [(0, out.hv(), len(out.sols), time.time() - t0)]
+    ga_extra = "O6" in args.ops and args.ga_mode == "shared" and args.ga_n > 0
+    sel_ops = [o for o in args.ops if not (o == "O6" and (ga_extra or island_mode))]
+    selector = OperatorSelector(sel_ops)
+    log(f"gen 0: |P|={len(pop)} |A|={len(out.sols)} HV={hist[0][1]:.4f}")
     sigs = {s.sig for s in pop} | {s.sig for s in archive.sols}
 
     for g in range(1, args.gen + 1):
@@ -286,7 +311,9 @@ def run(P, policy, args, cfg, log=print):
             s.lam = l
         for s, l in zip(archive.sols, assign_lambda(P, Fa, Fa, Lam, cfg.scalar)):
             s.lam = l
-        counts = dict(zip(args.ops, rng.multinomial(args.pop, selector.probs())))
+        counts = dict(zip(sel_ops, rng.multinomial(args.pop, selector.probs())))
+        if ga_extra:
+            counts["O6"] = args.ga_n
         kids = make_children(ctx, pop, archive, counts, args, Lam)
         msg = ""
         if online and is_ppo(policy) and g % args.U == 0:   # thích nghi adapter PPO (mẫu mới cũng là con)
@@ -302,30 +329,47 @@ def run(P, policy, args, cfg, log=print):
                 sigs.add(k.sig)
                 uniq.append(k)
         # tín dụng toán tử: con vào được archive
-        sel_n = {o: 0 for o in args.ops}
-        sel_ok = {o: 0 for o in args.ops}
+        sel_n = {o: 0 for o in sel_ops}
+        sel_ok = {o: 0 for o in sel_ops}
+        o6_ok = 0
         for k in uniq:
             if k.op not in sel_n:
+                o6_ok += int(k.op == "O6" and archive.would_enter(k))
                 continue
             sel_n[k.op] += 1
             sel_ok[k.op] += int(archive.would_enter(k))
-        for o in args.ops:
+        for o in sel_ops:
             selector.update(o, sel_n[o], sel_ok[o])
         selector.decay()
         archive.add(uniq)
+        out.add(uniq)
         pop = nsga2_select(pop + uniq, args.pop)
         rank_crowd(pop)
-        hist.append((g, archive.hv(), len(archive.sols), time.time() - t0))
+        if island_mode:     # đảo GA: cha từ đảo + quần thể RL, con -> đảo + archive kết quả (không chạm quỹ đạo RL)
+            ik = []
+            for k in ops.o6_ga(gctx, island + pop, args.ga_n, args.ga_cx, args.ga_mut):
+                if k.feasible and k.sig not in isigs:
+                    isigs.add(k.sig)
+                    k.op = "O6"
+                    ik.append(k)
+            o6_ok = sum(out.would_enter(k) for k in ik)
+            out.add(ik)
+            island = nsga2_select(island + ik, args.ga_pop) if len(island) + len(ik) > args.ga_pop else island + ik
+        hist.append((g, out.hv(), len(out.sols), time.time() - t0))
         if online and not is_ppo(policy) and g % args.U == 0:
             st = online_update(ctx, policy, opt, archive, cfg, Lam, rng)
             if st:
                 msg = (f" | update: gnorm={st['grad_norm']:.2f} elite={st['elite_kept']}/{st['elite_total']} "
                        f"nll={st['elite_nll']:.2f}")
         if g % args.log_every == 0 or g == args.gen:
-            pr = ",".join(f"{o}:{p:.2f}" for o, p in zip(args.ops, selector.probs()))
-            log(f"gen {g}: |A|={len(archive.sols)} HV={hist[-1][1]:.4f} new={len(uniq)} ops[{pr}] "
+            pr = ",".join(f"{o}:{p:.2f}" for o, p in zip(sel_ops, selector.probs()))
+            if ga_extra:
+                pr += f",O6:+{args.ga_n}(vào A {o6_ok}/{sum(k.op == 'O6' for k in uniq)})"
+            if island_mode:
+                pr += f",O6-đảo:+{args.ga_n}(vào A {o6_ok}/{len(ik)})"
+            log(f"gen {g}: |A|={len(out.sols)} HV={hist[-1][1]:.4f} new={len(uniq)} ops[{pr}] "
                 f"t={time.time() - t0:.1f}s{msg}")
-    return archive, hist, time.time() - t0
+    return out, hist, time.time() - t0
 
 
 # ====================================================================
@@ -356,6 +400,14 @@ def build_parser():
     p.add_argument("--no-aug", action="store_true")
     p.add_argument("--polish", type=float, help="xác suất đánh bóng mỗi con của O1-O3 (0 = tắt)")
     p.add_argument("--o5-steps", type=int, help="số bước chèn / xóa của thang Pareto O5")
+    p.add_argument("--ga-cx", type=float, help="O6: xác suất lai ghép (moo crossover_rate)")
+    p.add_argument("--ga-mut", type=float, help="O6: xác suất đột biến (moo mutation_rate)")
+    p.add_argument("--ga-n", type=int, help="O6: số con mỗi thế hệ (shared: 0 = chia ngân sách pop qua bộ chọn)")
+    p.add_argument("--ga-pop", type=int, help="O6 island: kích thước quần thể đảo GA")
+    p.add_argument("--ga-mode", choices=["island", "shared"],
+                   help="O6: island = đảo GA riêng (không đổi quỹ đạo O1-O5); shared = con vào quần thể RL")
+    p.add_argument("--init-heur", action=argparse.BooleanOptionalAction,
+                   help="bổ sung quần thể đầu bằng khởi tạo heuristic kiểu moo (sweep + NN / ngẫu nhiên)")
     p.add_argument("--adapt-lr", type=float, help="PPO online: lr của adapter")
     p.add_argument("--adapt-epochs", type=int)
     p.add_argument("--adapt-mb", type=int)
@@ -364,7 +416,9 @@ def build_parser():
     p.add_argument("--time-limit", type=float)
     p.add_argument("--log-every", type=int)
     p.add_argument("--out", type=str)
-    p.set_defaults(polish=0.0, o5_steps=3, adapt_lr=1e-3, adapt_epochs=4, adapt_mb=512, adapt_clip=0.2)
+    p.set_defaults(polish=0.0, o5_steps=3, adapt_lr=1e-3, adapt_epochs=4, adapt_mb=512, adapt_clip=0.2,
+                   ga_cx=0.9, ga_mut=0.3, ga_n=20, ga_pop=50, ga_mode="island",
+                   init_heur=False)
     p.set_defaults(**load_config("solve"))
     return p
 
@@ -430,7 +484,9 @@ def main(argv=None):
             errs += len(mu.verify_solution(P, mu.to_solution(build_state(P, s.routes, s.arcs))))
         front = sorted(archive.sols, key=lambda s: s.f1)
         print(f"-> {len(front)} điểm Pareto, HV={archive.hv():.4f}, thời gian {el:.1f}s, lỗi verify={errs}", flush=True)
-        res = {"instance": f.name, "mode": args.mode, "ops": args.ops, "time": el, "hv": archive.hv(),
+        res = {"instance": f.name, "mode": args.mode, "ops": args.ops, "init_heur": bool(args.init_heur),
+               "ga_mode": args.ga_mode if "O6" in args.ops else None,
+               "time": el, "hv": archive.hv(),
                "verify_errors": errs, "history": [{"gen": g, "hv": h, "archive": a, "t": t} for g, h, a, t in hist],
                "front": [solution_record(P, s) for s in front]}
         out = Path(args.out) / (args.subfolder or "") / f"{f.stem}.json"

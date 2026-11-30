@@ -10,6 +10,17 @@
         (tăng f1 với chi phí năng lượng biên nhỏ nhất) và chuỗi xóa tham lam (giảm f2 với tổn thất f1 nhỏ nhất);
         mọi bước trung gian đều là con -> lấp các khoảng trống của mặt Pareto chỉ trong một lần gọi
 
+    O6  GA kiểu NSGA-II của moo (moo/operators.py: crossover + mutation, moo/local_move.py: decode), làm trực tiếp
+        trên kiểu gen (lộ trình xe, danh sách nút phục vụ theo thứ tự ưu tiên) thay cho random-key:
+          chọn cha  : cặp ngẫu nhiên trong quần thể (như Population.gen_offspring)
+          lai ghép  : (xác suất ga_cx) tập nút uniform giữa hai cha (pa ~ U(0.2, 0.8), thứ tự ưu tiên theo vị trí tương
+                      đối trong cha); lộ trình 50% giữ nguyên của cha, 50% lai OX trên giant tour (sửa nếu vượt T)
+          đột biến  : (xác suất ga_mut, mỗi con) add / drop (1..3 nút, theo giá trị/năng lượng) / swap bật-tắt /
+                      route (hoán đổi, chuyển xe, đảo đoạn) / nhiễu nhỏ (tương ứng polynomial mutation)
+          giải mã   : như bộ giải mã moo - 2-opt lộ trình, chèn tham lam theo thứ tự ưu tiên, đánh bóng, chèn lần 2
+    heuristic_init: khởi tạo như moo init_population - sweep quanh kho + láng giềng gần nhất (50%) hoặc ngẫu nhiên,
+        tỉ lệ bật nút trải đều [0, 1] (nút có giá trị/năng lượng cao trước, có nhiễu) -> bổ sung cho quần thể đầu
+
 polish(st): cải thiện tất định một lời giải mà không đổi tập nút phục vụ - tối ưu thứ tự bay từng sortie
     (2-opt / or-opt) và chuyển sortie sang cung rẻ hơn, rồi chèn lại nút nếu còn chỗ miễn phí năng lượng.
     Áp cho con của O1-O3 (tham số polish) -> mạng chỉ cần chọn đúng tập nút / cấu trúc, phần tinh chỉnh
@@ -18,14 +29,16 @@ polish(st): cải thiện tất định một lời giải mà không đổi t�
 Mọi hàm nhận `ctx` (Ctx) và trả về danh sách Sol.
 """
 
+import math
+
 import numpy as np
 
-import local_move as lm  # moo/local_move.py (moo/ đã nằm trong sys.path qua .utils)
-
 from .environment import Env, run_batch
-from .utils import Sol, build_state, route_time, scalarize, sortie_metrics
+from .utils import Sol, State, build_state, route_time, scalarize, sortie_metrics
 
-OPS = ("O1", "O2", "O3", "O4", "O5")
+import local_move as lm  # moo/local_move.py: thao tác State (chèn / xóa / tối ưu thứ tự bay) - sau .utils (sys.path)
+
+OPS = ("O1", "O2", "O3", "O4", "O5", "O6")
 
 
 class Ctx:
@@ -391,4 +404,227 @@ def o5_pareto_ladder(ctx, parents, steps=3, n_cand=12):
             if not dn.served:
                 break
             out.append(state_to_sol(P, dn))
+    return out
+
+
+# --------------------------------------------------------------------- O6: GA kiểu NSGA-II của moo
+GA_MUT_PROBS = {"add": 0.25, "drop": 0.25, "swap": 0.2, "route": 0.15, "poly": 0.15}   # = moo MUTATION_PROBS
+GA_MAX_STEP = 3                                                                          # = moo MAX_STEP
+
+
+def _reach(inst):
+    return [int(v) for v, ok in zip(inst.info, inst.reach_info) if ok]
+
+
+def genotype(sol):
+    """Sol -> (lộ trình, danh sách nút phục vụ theo thứ tự ưu tiên = thứ tự xuất hiện trong lời giải)."""
+    order = [n for key in sorted(sol.arcs) for s in sol.arcs[key] for n in s]
+    return [list(r) for r in sol.routes], order
+
+
+def rebuild(ctx, routes, nodes):
+    """Giải mã kiểu gen như bộ giải mã moo: 2-opt lộ trình -> chèn tham lam theo thứ tự ưu tiên -> đánh bóng
+    (thứ tự bay + đổi cung) -> chèn lần 2 các nút chưa chèn được. Trả Sol khả thi hoặc None."""
+    P = ctx.inst.P
+    routes = [lm.route_2opt(P, r) for r in routes]
+    st = State(P, routes)
+    if not st.feasible:
+        return None
+    failed = [n for n in nodes if not lm.insert_node(st, n)]
+    polish(st)
+    if failed:
+        added = False
+        for n in failed:
+            added |= lm.insert_node(st, n)
+        if added:
+            polish(st)
+    st.refresh()
+    if not st.feasible:
+        return None
+    return state_to_sol(P, st)
+
+
+def _ga_routes(ctx, r1, r2):
+    """Lộ trình con: 50% giữ nguyên của cha (khối khóa đường), 50% lai OX trên giant tour (sửa nếu vượt T)."""
+    if ctx.rng.random() < 0.5:
+        return [list(r) for r in r1]
+    child = repair_routes(ctx.inst, _split(_ox(_giant(r1), _giant(r2), ctx.rng), ctx.inst.K))
+    return child if child is not None else [list(r) for r in r1]
+
+
+def ga_crossover(ctx, g1, g2):
+    """Lai ghép uniform tập nút (pa ~ U(0.2, 0.8)) + lộ trình; thứ tự ưu tiên = vị trí tương đối trong cha."""
+    rng = ctx.rng
+    (r1, o1), (r2, o2) = g1, g2
+    pa = rng.uniform(0.2, 0.8)
+    rank1 = {n: (i + 0.5) / len(o1) for i, n in enumerate(o1)}
+    rank2 = {n: (i + 0.5) / len(o2) for i, n in enumerate(o2)}
+    pool = sorted(set(o1) | set(o2))
+    mask = dict(zip(pool, rng.random(len(pool)) < pa))
+    a = {n: rank1[n] for n in o1 if mask[n]}
+    a.update({n: rank2[n] for n in o2 if not mask[n] and n not in a})
+    b = {n: rank2[n] for n in o2 if mask[n]}
+    b.update({n: rank1[n] for n in o1 if not mask[n] and n not in b})
+    c1 = (_ga_routes(ctx, r1, r2), sorted(a, key=a.get))
+    c2 = (_ga_routes(ctx, r2, r1), sorted(b, key=b.get))
+    return c1, c2
+
+
+def _pick(rng, items, weights, m):
+    """Chọn m phần tử không lặp, xác suất tỉ lệ với weights (như moo local_move._pick)."""
+    if not items:
+        return []
+    m = min(m, len(items))
+    w = np.asarray(weights, dtype=float) + 1e-12
+    return [items[i] for i in np.atleast_1d(rng.choice(len(items), size=m, replace=False, p=w / w.sum()))]
+
+
+def _mut_route(ctx, routes):
+    """Hoán đổi hai nút đường / chuyển một nút sang vị trí bất kỳ của một xe bất kỳ / đảo một đoạn (2-opt)."""
+    rng, K = ctx.rng, ctx.inst.K
+    routes = [list(r) for r in routes]
+    pos = [(k, i) for k, r in enumerate(routes) for i in range(len(r))]
+    if not pos:
+        return routes
+    op = int(rng.integers(3))
+    if op == 0 and len(pos) >= 2:
+        (k1, i1), (k2, i2) = [pos[j] for j in rng.choice(len(pos), 2, replace=False)]
+        routes[k1][i1], routes[k2][i2] = routes[k2][i2], routes[k1][i1]
+    elif op == 1:
+        k1, i1 = pos[int(rng.integers(len(pos)))]
+        v = routes[k1].pop(i1)
+        k2 = int(rng.integers(K))
+        routes[k2].insert(int(rng.integers(len(routes[k2]) + 1)), v)
+    else:
+        cand = [r for r in routes if len(r) >= 2]
+        if cand:
+            r = cand[int(rng.integers(len(cand)))]
+            i, j = sorted(rng.choice(len(r), 2, replace=False))
+            r[i:j + 1] = r[i:j + 1][::-1]
+    fixed = repair_routes(ctx.inst, routes)
+    return fixed if fixed is not None else routes
+
+
+def ga_mutation(ctx, g):
+    """Đột biến kiểu moo trên kiểu gen: add / drop / swap / route / poly (nhiễu nhỏ)."""
+    rng, P = ctx.rng, ctx.inst.P
+    routes, order = [list(r) for r in g[0]], list(g[1])
+    r = rng.random() * sum(GA_MUT_PROBS.values())
+    m = int(rng.integers(1, GA_MAX_STEP + 1))
+    acc, name = 0.0, "poly"
+    for name, p in GA_MUT_PROBS.items():
+        acc += p
+        if r < acc:
+            break
+    reach = _reach(ctx.inst)
+    on = set(order)
+    off = [n for n in reach if n not in on]
+    if name == "add":            # bật m nút (ưu tiên giá trị/năng lượng cao), vị trí ưu tiên ngẫu nhiên
+        for n in _pick(rng, off, [P.score[n] for n in off], m):
+            order.insert(int(rng.integers(len(order) + 1)), n)
+    elif name == "drop":         # tắt m nút (ưu tiên giá trị/năng lượng thấp)
+        drop = set(_pick(rng, order, [1.0 / (P.score[n] + 1e-6) for n in order], m))
+        order = [n for n in order if n not in drop]
+    elif name == "swap":         # m lần: 70% đổi một nút bật lấy một nút tắt, 30% đổi ưu tiên hai nút
+        for _ in range(m):
+            on = set(order)
+            off = [n for n in reach if n not in on]
+            if order and off and rng.random() < 0.7:
+                order[int(rng.integers(len(order)))] = off[int(rng.integers(len(off)))]
+            elif len(order) >= 2:
+                i, j = rng.choice(len(order), 2, replace=False)
+                order[i], order[j] = order[j], order[i]
+    elif name == "route":
+        routes = _mut_route(ctx, routes)
+    else:                        # poly: mỗi gen đổi với xác suất 1/n_var, bước nhỏ
+        nr = sum(len(x) for x in routes)
+        nv = nr + P.num_info
+        for _ in range(int(rng.binomial(nv, 1.0 / max(1, nv)))):
+            if rng.random() < nr / nv:                         # gen đường: đổi chỗ với nút kề
+                k = int(rng.integers(len(routes)))
+                if len(routes[k]) >= 2:
+                    i = int(rng.integers(len(routes[k]) - 1))
+                    routes[k][i], routes[k][i + 1] = routes[k][i + 1], routes[k][i]
+            elif order and (rng.random() < 0.5 or not off):    # gen thông tin: dịch ưu tiên vài bậc
+                i = int(rng.integers(len(order)))
+                n = order.pop(i)
+                order.insert(int(np.clip(i + rng.integers(-3, 4), 0, len(order))), n)
+            elif off:                                          # gen thông tin gần 0 đổi dấu: bật một nút tắt
+                order.insert(int(rng.integers(len(order) + 1)), off.pop(int(rng.integers(len(off)))))
+        fixed = repair_routes(ctx.inst, routes)
+        routes = fixed if fixed is not None else routes
+    return routes, order
+
+
+def o6_ga(ctx, pop, n, cx_rate=0.9, mut_rate=0.3):
+    """n con theo NSGA-II của moo: cặp cha ngẫu nhiên -> lai ghép (cx_rate) -> đột biến (mut_rate) -> giải mã."""
+    rng = ctx.rng
+    kids = []
+    if len(pop) < 2:
+        return kids
+    for _ in range(int(math.ceil(n / 2))):
+        i, j = rng.choice(len(pop), 2, replace=False)
+        g1, g2 = genotype(pop[i]), genotype(pop[j])
+        if rng.random() < cx_rate:
+            g1, g2 = ga_crossover(ctx, g1, g2)
+        if rng.random() < mut_rate:
+            g1, g2 = ga_mutation(ctx, g1), ga_mutation(ctx, g2)
+        for lam, g in ((pop[i].lam, g1), (pop[j].lam, g2)):
+            s = rebuild(ctx, *g)
+            if s is not None:
+                s.lam = lam
+                kids.append(s)
+    return kids[:n]
+
+
+# --------------------------------------------------------------------- khởi tạo heuristic (như moo init_population)
+def _sweep_routes(ctx):
+    """Chia nút đường cho K xe theo góc quét quanh kho (góc bắt đầu ngẫu nhiên), mỗi xe đi láng giềng gần nhất."""
+    P, rng = ctx.inst.P, ctx.rng
+    depot = P.nodes[0].coord
+    off = rng.uniform(0, 2 * math.pi)
+    roads = sorted(P.road_ids, key=lambda i: (math.atan2(P.nodes[i].coord[1] - depot[1],
+                                                         P.nodes[i].coord[0] - depot[0]) + off) % (2 * math.pi))
+    K = P.num_trucks
+    bounds = [0] + [round(len(roads) * (j + 1) / K) for j in range(K - 1)] + [len(roads)]
+    out = []
+    for j in range(K):
+        nodes, cur, r = list(roads[bounds[j]:bounds[j + 1]]), 0, []
+        while nodes:
+            nxt = min(nodes, key=lambda x: P.truck_dist[cur][x])
+            r.append(nxt)
+            nodes.remove(nxt)
+            cur = nxt
+        out.append(r)
+    return out
+
+
+def _random_routes(ctx):
+    P, rng = ctx.inst.P, ctx.rng
+    routes = [[] for _ in range(P.num_trucks)]
+    for v in rng.permutation(P.road_ids):
+        routes[int(rng.integers(P.num_trucks))].append(int(v))
+    return routes
+
+
+def heuristic_init(ctx, n, greedy_ratio=0.5):
+    """n lời giải: tỉ lệ bật nút trải đều trong [0, 1]; greedy_ratio dùng sweep + NN và nút giá trị/năng lượng cao
+    trước (nhân nhiễu U(0.7, 1.3)), còn lại lộ trình + tập nút ngẫu nhiên."""
+    P, rng = ctx.inst.P, ctx.rng
+    reach = _reach(ctx.inst)
+    out = []
+    for i in range(n):
+        q = (i + rng.random()) / n
+        m = int(round(q * len(reach)))
+        if rng.random() < greedy_ratio:
+            routes = _sweep_routes(ctx)
+            sc = np.array([P.score[v] for v in reach]) * rng.uniform(0.7, 1.3, len(reach))
+            nodes = [reach[j] for j in np.argsort(-sc)[:m]]
+        else:
+            routes = repair_routes(ctx.inst, _random_routes(ctx)) or _sweep_routes(ctx)
+            nodes = [int(v) for v in rng.permutation(reach)[:m]]
+        s = rebuild(ctx, routes, nodes)
+        if s is not None:
+            s.op = "init_h"
+            out.append(s)
     return out
