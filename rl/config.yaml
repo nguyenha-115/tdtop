@@ -1,5 +1,4 @@
 
-# python -m rl.core.train  (pre-train policy)
 train:
   # true  = huấn luyện mạng PPO độc lập (rl/ppo, tham số ở mục `ppo.train` cuối file)
   # false = huấn luyện mạng chính sách đã thiết kế (REINFORCE + baseline POMO, các tham số bên dưới)
@@ -95,12 +94,13 @@ ppo:
   train:
     # dữ liệu: sinh bằng data/data.py, seed >= data_seed (không trùng bộ test seed 42-46)
     data_dir: ppo/data          # train/ (count instance / cỡ / phân bố) + val/ (1 instance / cỡ / phân bố)
-    sizes: [S10, S20, S30, L100]
+    sizes: [S10, S20, S30, L100, L200, L300]
     count: 10
     data_seed: 1000
 
     # thu thập
-    iters: 300
+    iters: 500
+    device: cuda                # auto | cpu | cuda (mạng + cập nhật PPO trên GPU; env vẫn trên CPU)
     batch_inst: 4               # số instance mỗi vòng
     n_traj: 32                  # số quỹ đạo mỗi instance (mỗi quỹ đạo một lambda ~ U, phép D4 ngẫu nhiên)
 
@@ -111,7 +111,13 @@ ppo:
     clip: 0.2                   # epsilon cắt tỉ lệ pi/pi_old
     vclip: 0.0                  # cắt V quanh V_old (0 = tắt)
     vf_coef: 0.5
-    ent: 0.01                   # hệ số entropy ban đầu (giảm tuyến tính về 0)
+    ent: 0.01                   # hệ số entropy ban đầu (giảm tuyến tính về ent_min)
+    ent_min: 0.003              # sàn của hệ số entropy
+    lr_sched: cos               # const | cos (cosine giảm về lr * lr_min)
+    lr_min: 0.1
+    baseline: group             # gae = lợi thế GAE từ critic; group = R(tau) - trung bình nhóm cùng lambda (kiểu POMO)
+    group: 4                    # số quỹ đạo (phép D4 khác nhau) mỗi lambda -> n_traj / group lambda mỗi instance
+    val_count: 3                # số instance validation mỗi (cỡ, phân bố) -> 54 instance chọn best.pt
     gamma: 1.0
     gae_lambda: 0.95
     target_kl: 0.03             # dừng sớm các epoch khi KL vượt ngưỡng; null = tắt

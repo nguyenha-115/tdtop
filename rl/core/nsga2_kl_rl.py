@@ -34,7 +34,7 @@ from .train import build_parser as train_parser, collect, advantages, finalize_a
 from .utils import (DATA_ROOT, ROOT, Inst, Sol, assign_lambda, build_state, crowding, das_dennis, hv2d,
                     load_problem, load_config, moo_utils, nd_mask, nd_sort, set_seed)
 
-HV_REF = (1.1, 1.1)
+HV_REF = (1.0, 1.0)   # cùng thang với moo (file cũ trước đây dùng (1.1, 1.1), không có trường "hv_ref")
 
 
 # ====================================================================
@@ -486,7 +486,7 @@ def main(argv=None):
         print(f"-> {len(front)} điểm Pareto, HV={archive.hv():.4f}, thời gian {el:.1f}s, lỗi verify={errs}", flush=True)
         res = {"instance": f.name, "mode": args.mode, "ops": args.ops, "init_heur": bool(args.init_heur),
                "ga_mode": args.ga_mode if "O6" in args.ops else None,
-               "time": el, "hv": archive.hv(),
+               "time": el, "hv": archive.hv(), "hv_ref": list(HV_REF),
                "verify_errors": errs, "history": [{"gen": g, "hv": h, "archive": a, "t": t} for g, h, a, t in hist],
                "front": [solution_record(P, s) for s in front]}
         out = Path(args.out) / (args.subfolder or "") / f"{f.stem}.json"

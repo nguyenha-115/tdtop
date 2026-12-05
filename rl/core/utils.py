@@ -320,7 +320,8 @@ def crowding(F):
     return cd
 
 
-def hv2d(F, ref=(1.1, 1.1)):
+def hv2d(F, ref=(1.0, 1.0)):
+    """HV 2D cực tiểu trên (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF), ref (1, 1) - cùng thang với moo."""
     F = np.asarray(F, dtype=float)
     if len(F) == 0:
         return 0.0

@@ -2,8 +2,12 @@
 các thuật toán moo (moo/result/<algo>) — chỉ ĐỌC kết quả, không sửa gì trong moo.
 
 Thang HV chung = thang của moo: o1 = 1 - f1/F1_REF, o2 = f2/F2_REF, điểm tham chiếu (1, 1).
-rl dùng cùng chuẩn hóa nhưng ref (1.1, 1.1); vì mọi mặt đều chứa nghiệm rỗng o = (1, 0) nên
-    HV_moo = HV_rl - (1.1 * 1.1 - 1) = HV_rl - 0.21.
+rl/core nay cũng ghi HV với ref (1, 1) (file có trường "hv_ref"). File CŨ không có "hv_ref" dùng ref (1.1, 1.1).
+Mọi mặt đều chứa nghiệm rỗng o = (1, 0), nên với file cũ
+    HV_rl = HV_moo + 0.11 + 0.1 * (1 - min o1)        (min o1 = 1 - max f1 / F1_REF)
+Chỉ khi max f1 = F1_REF (thường ở S) mới có HV_moo = HV_rl - 0.21; ở L/N100 min o1 > 0 nên trừ 0.21 là SAI
+(lệch ~0.05). Vì vậy HV cuối được TÍNH LẠI từ mặt Pareto trong file (ref (1, 1)), và đường history được dịch
+bằng đúng độ lệch của HV cuối (chính xác ở cuối, xấp xỉ ở các thế hệ đầu).
 
 Mặc định: mỗi nhóm (S/N10, S/N20, S/N30, L/N100) một ô, vẽ HV trung bình qua các instance mà mọi thuật
 toán có mặt trong nhóm đều có kết quả (thuật toán không có kết quả cho nhóm thì bỏ qua ở ô đó).
@@ -26,14 +30,23 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 RL_ROOT = ROOT / "rl" / "outputs" / "compare"
 MOO_ROOT = ROOT / "moo" / "result"
-OUT_ROOT = RL_ROOT / "img"
+OUT_ROOT = ROOT / "rl" / "outputs" / "figs"
+# cấu hình rl nằm ngoài compare (kết quả chạy trên Kaggle): tên -> thư mục chứa <subfolder>/*.json
+EXTRA_RL = {"ppo_nsga2": ROOT / "rl" / "outputs" / "ppo_nsga2",
+            "ppo_nsga2_offline": ROOT / "rl" / "outputs" / "ppo_nsga2_offline"}
 SUBS = ["S/N10", "S/N20", "S/N30", "L/N100"]
 RL_TO_MOO = 1.1 * 1.1 - 1.0
 RL_NAMES = {"pure": "NSGA-II thuần (rl)", "trained": "POMO cũ", "pomo_samedata": "POMO train lại",
-            "ppo_weighted": "PPO weighted", "ppo_o5_offline": "PPO offline O1-O5"}
+            "ppo_weighted": "PPO weighted", "ppo_o5_offline": "PPO offline O1-O5",
+            "ppo_nsga2": "PPO+NSGA-II online (O1-O6)",
+            "ppo_nsga2_offline": "PPO+NSGA-II offline (O1-O6)"}
 RL_SKIP = {"trained", "pomo_samedata"}   # cấu hình POMO: không vẽ (trừ khi chỉ định qua --rl)
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b",
           "#e377c2", "#17becf", "#bcbd22", "#7f7f7f", "#393b79", "#637939"]
+
+
+def rl_dir(c):
+    return EXTRA_RL.get(c, RL_ROOT / c)
 
 
 def list_dirs(root: Path, skip=("compare", "img")):
@@ -43,12 +56,37 @@ def list_dirs(root: Path, skip=("compare", "img")):
 # ====================================================================
 # Đọc lịch sử HV -> (x, hv) theo thang moo
 # ====================================================================
+_PROB = {}
+
+
+def rl_final_hv(d, path: Path):
+    """HV thang moo tính lại từ mặt Pareto lưu trong file (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF, ref (1, 1))."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from rl.ppo.common import Instance, hv_norm, nondominated
+    sub = "/".join(path.parts[-3:-1])
+    key = (sub, path.name)
+    if key not in _PROB:
+        _PROB[key] = Instance(str(ROOT / "data" / "data" / sub / path.name)).P
+    P = _PROB[key]
+    pts = [tuple(float(v) for v in P.normalize(p["f1"], p["f2"])) for p in d.get("front", [])]
+    return hv_norm(nondominated(pts, key=lambda p: p))
+
+
 def rl_curve(path: Path, x_axis):
     d = json.load(open(path, encoding="utf-8"))
     h = sorted(d.get("history", []), key=lambda r: r["gen"])
     x = [r["gen"] if x_axis == "gen" else r["t"] for r in h]
-    y = [r["hv"] - RL_TO_MOO for r in h]
-    return np.array(x, float), np.array(y, float), d.get("hv", np.nan) - RL_TO_MOO
+    try:
+        final = rl_final_hv(d, path)
+        off = d["hv"] - final                       # độ lệch thang rl -> moo của đúng instance này
+    except Exception as e:                          # không có instance gốc -> quay về xấp xỉ
+        old = d.get("hv_ref", [1.1, 1.1])[0] > 1.0  # file cũ (không có "hv_ref") dùng ref (1.1, 1.1)
+        off = RL_TO_MOO if old else 0.0
+        print(f"  [!] {path.name}: không tính lại được HV ({e}), dùng HV_rl - {off:.2f}")
+        final = d.get("hv", np.nan) - off
+    y = [r["hv"] - off for r in h]
+    return np.array(x, float), np.array(y, float), final
 
 
 def moo_curve(path: Path, x_axis):
@@ -64,8 +102,8 @@ def algos_for(sub, rl_cfgs, moo_algos):
     """[(nhãn, kiểu, thư mục)] các thuật toán có kết quả cho nhóm sub."""
     out = []
     for c in rl_cfgs:
-        if (RL_ROOT / c / sub).is_dir() and any((RL_ROOT / c / sub).glob("*.json")):
-            out.append((RL_NAMES.get(c, c), "rl", RL_ROOT / c / sub))
+        if (rl_dir(c) / sub).is_dir() and any((rl_dir(c) / sub).glob("*.json")):
+            out.append((RL_NAMES.get(c, c), "rl", rl_dir(c) / sub))
     for a in moo_algos:
         if (MOO_ROOT / a / sub).is_dir() and any((MOO_ROOT / a / sub).glob("*.json")):
             out.append((f"moo {a.upper()}", "moo", MOO_ROOT / a / sub))
@@ -75,7 +113,7 @@ def algos_for(sub, rl_cfgs, moo_algos):
 def expand_subfolders(subs, rl_cfgs, moo_algos):
     """'S' -> ['S/N10', 'S/N20', ...]: mọi thư mục con (trong rl hoặc moo) có file .json trực tiếp.
     Nhóm đã chứa .json (vd 'S/N10') giữ nguyên."""
-    roots = [RL_ROOT / c for c in rl_cfgs] + [MOO_ROOT / a for a in moo_algos]
+    roots = [rl_dir(c) for c in rl_cfgs] + [MOO_ROOT / a for a in moo_algos]
     out = []
     for s in subs:
         s = s.strip("/\\").replace("\\", "/")
@@ -165,10 +203,10 @@ def main(argv=None):
     ap.add_argument("--rl", nargs="+", default=None, help="Cấu hình trong rl/outputs/compare (mặc định: tất cả trừ POMO)")
     ap.add_argument("--moo", nargs="+", default=None, help="Thuật toán trong moo/result (mặc định: tất cả)")
     ap.add_argument("--x", default="gen", choices=["gen", "time"], help="Trục x")
-    ap.add_argument("--out", type=str, default=None, help="File ảnh (mặc định rl/outputs/compare/img/...)")
+    ap.add_argument("--out", type=str, default=None, help="File ảnh (mặc định rl/outputs/figs/...)")
     args = ap.parse_args(argv)
 
-    rl_cfgs = args.rl or [c for c in list_dirs(RL_ROOT) if c not in RL_SKIP]
+    rl_cfgs = args.rl or [c for c in list_dirs(RL_ROOT) if c not in RL_SKIP] + list(EXTRA_RL)
     moo_algos = args.moo or list_dirs(MOO_ROOT)
     args.subfolder = expand_subfolders(args.subfolder, rl_cfgs, moo_algos)
     if not args.subfolder:

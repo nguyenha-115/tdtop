@@ -41,11 +41,37 @@ from .model import PPONet, collate, encode_instance, rollout
 # ====================================================================
 # Thu thập + GAE
 # ====================================================================
-def collect(net, inst, n_traj, rng):
-    w = rng.uniform(0.0, 1.0, size=n_traj)
-    envs = [Env(inst, (wi, 1.0 - wi), aug=int(rng.integers(N_AUG))) for wi in w]
+def collect(net, inst, n_traj, rng, group=1):
+    """group > 1: n_traj // group giá trị lambda, mỗi lambda chạy `group` quỹ đạo với các phép D4 khác nhau
+    (dùng cho baseline nhóm kiểu POMO). env.gid = chỉ số nhóm."""
+    if group <= 1:
+        w = rng.uniform(0.0, 1.0, size=n_traj)
+        envs = [Env(inst, (wi, 1.0 - wi), aug=int(rng.integers(N_AUG))) for wi in w]
+        for i, e in enumerate(envs):
+            e.gid = i
+    else:
+        envs = []
+        for gi, wi in enumerate(rng.uniform(0.0, 1.0, size=max(1, n_traj // group))):
+            augs = rng.permutation(N_AUG)[:group] if group <= N_AUG else rng.integers(N_AUG, size=group)
+            for a in augs:
+                e = Env(inst, (wi, 1.0 - wi), aug=int(a))
+                e.gid = gi
+                envs.append(e)
     rollout(net, inst, envs)
     return envs
+
+
+def group_adv(envs):
+    """Baseline nhóm: mọi bước của quỹ đạo nhận lợi thế R(tau) - trung bình R của nhóm cùng lambda.
+    `ret` (mục tiêu của critic) giữ nguyên từ GAE."""
+    tot = {}
+    for e in envs:
+        tot.setdefault(e.gid, []).append(sum(s["r"] for s in e.traj))
+    for e in envs:
+        b = float(np.mean(tot[e.gid]))
+        R = sum(s["r"] for s in e.traj)
+        for s in e.traj:
+            s["adv"] = R - b
 
 
 def gae(envs, gamma, lam):
@@ -177,6 +203,15 @@ def build_parser():
                    help="dựng sortie bằng chèn rẻ nhất (--no-insert = nối cuối như bản cũ)")
     p.add_argument("--adv-norm", choices=["instance", "batch"], help="chuẩn hóa lợi thế theo instance / cả batch")
     p.add_argument("--size-weights", type=float, nargs="+", help="trọng số lấy mẫu mỗi kích thước (theo --sizes)")
+    p.add_argument("--lr-sched", choices=["const", "cos"], help="lịch learning rate: hằng số / cosine giảm về lr*lr_min")
+    p.add_argument("--lr-min", type=float, help="tỉ lệ lr cuối so với lr ban đầu (cho --lr-sched cos)")
+    p.add_argument("--ent-min", type=float, help="sàn của hệ số entropy (c_H giảm tuyến tính từ ent về ent_min)")
+    p.add_argument("--baseline", choices=["gae", "group"],
+                   help="gae = lợi thế GAE từ critic; group = R(tau) - trung bình nhóm cùng lambda (kiểu POMO)")
+    p.add_argument("--group", type=int, help="số quỹ đạo (phép D4 khác nhau) mỗi lambda khi --baseline group")
+    p.add_argument("--val-count", type=int, help="số instance validation mỗi (kích thước, phân bố)")
+    p.set_defaults(**{"lr_sched": "const", "lr_min": 0.1, "ent_min": 0.0, "baseline": "gae", "group": 4,
+                      "val_count": 1})
     p.set_defaults(**{"insert": True, "adv_norm": "instance", "size_weights": None, "data_dir": "ppo/data", "sizes": ["S10", "S20", "S30", "L100"], "count": 10,
                       "data_seed": 1000, "iters": 300, "batch_inst": 4, "n_traj": 32, "lr": 1e-4, "epochs": 4,
                       "mb": 512, "clip": 0.2, "vclip": 0.0, "vf_coef": 0.5, "ent": 0.01, "gamma": 1.0,
@@ -201,7 +236,7 @@ def main(argv=None):
     data_dir = rl_path(args.data_dir)
     args.out, args.init = rl_path(args.out), rl_path(args.init)
     train_files = gen_train_data(data_dir / "train", args.sizes, count=args.count, seed=args.data_seed)
-    val_files = gen_train_data(data_dir / "val", args.sizes, count=1, seed=args.data_seed + 1000)
+    val_files = gen_train_data(data_dir / "val", args.sizes, count=args.val_count, seed=args.data_seed + 1000)
     print(f"train: {len(train_files)} instance, val: {len(val_files)} instance ({', '.join(args.sizes)})", flush=True)
     cache = {}
 
@@ -225,6 +260,8 @@ def main(argv=None):
         raise SystemExit("--size-weights phải có cùng số phần tử với --sizes")
     sw = sw / sw.sum()
     print(f"insert={Env.INSERT} adv_norm={args.adv_norm} size_weights={dict(zip(args.sizes, sw.round(3)))}", flush=True)
+    print(f"lr={args.lr} sched={args.lr_sched} lr_min={args.lr_min} ent={args.ent}->{args.ent_min} "
+          f"baseline={args.baseline}" + (f" group={args.group}" if args.baseline == "group" else ""), flush=True)
 
     def pick():
         lst = by_size[args.sizes[int(rng.choice(len(args.sizes), p=sw))]]
@@ -243,12 +280,19 @@ def main(argv=None):
     best = -1.0
     t0 = time.time()
     for it in range(1, args.iters + 1):
-        c_h = args.ent * max(0.0, 1.0 - (it - 1) / max(1, args.iters))
+        frac = (it - 1) / max(1, args.iters)
+        c_h = args.ent_min + (args.ent - args.ent_min) * max(0.0, 1.0 - frac)
+        if args.lr_sched == "cos":
+            lr = args.lr * (args.lr_min + (1.0 - args.lr_min) * 0.5 * (1.0 + np.cos(np.pi * frac)))
+            for gp in opt.param_groups:
+                gp["lr"] = lr
         data, rets, f1n, f2n, infeas = [], [], [], [], []
         for _ in range(args.batch_inst):
             inst = get(pick())
-            envs = collect(net, inst, args.n_traj, rng)
+            envs = collect(net, inst, args.n_traj, rng, group=args.group if args.baseline == "group" else 1)
             gae(envs, args.gamma, args.gae_lambda)
+            if args.baseline == "group":
+                group_adv(envs)
             d = pack(inst, envs)
             if d is not None:
                 data.append(d)

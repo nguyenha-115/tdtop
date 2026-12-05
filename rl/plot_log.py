@@ -1,7 +1,7 @@
 """Vẽ đường G, infeasible, ent từ log huấn luyện (có làm mượt).
 
 Chạy (trong thư mục rl/ hoặc bất kỳ đâu):
-    python plot_log.py                                   # đọc outputs/logs/train.log -> outputs/logs/train.png
+    python plot_log.py                                   # đọc outputs/ppo/train_log.csv -> train_log.png (cũng đọc được train.log dạng text)
     python plot_log.py path/to/train.log --window 9      # cửa sổ làm mượt 9 điểm log
     python plot_log.py --show                            # mở cửa sổ đồ thị
 
@@ -31,7 +31,7 @@ LINE = re.compile(r"\[N(?P<stage>\d+)\]\s+it\s+(?P<it>\d+)/(?P<n_it>\d+)\s+G=(?P
 
 # màu theo bảng categorical mặc định (sáng): blue, orange, aqua; chữ dùng màu text, không dùng màu series
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
-PANELS = [("G", "G (trung bình quỹ đạo khả thi)", "#2a78d6"),
+PANELS = [("G", "G / return (trung bình quỹ đạo khả thi)", "#2a78d6"),
           ("infeasible", "infeasible (tỉ lệ quỹ đạo hỏng)", "#eb6834"),
           ("ent", "ent (entropy) - giảm từ từ", "#1baf7a")]
 
@@ -46,6 +46,11 @@ def read_text(path):
 
 def parse(path):
     rows = []
+    if Path(path).suffix.lower() == ".csv":      # train_log.csv của ppo/train.py: it,ret,...,ent,...,infeasible
+        import csv
+        recs = list(csv.DictReader(read_text(path).splitlines()))
+        n_it = max(int(r["it"]) for r in recs) if recs else 0
+        return [(0, int(r["it"]), n_it, float(r["ret"]), float(r["infeasible"]), float(r["ent"])) for r in recs]
     for ln in read_text(path).splitlines():
         m = LINE.search(ln)
         if m:
@@ -65,7 +70,7 @@ def smooth(y, w):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("log", nargs="?", default=str(RL_DIR / "outputs" / "logs" / "train.log"))
+    ap.add_argument("log", nargs="?", default=str(RL_DIR / "outputs" / "ppo" / "checkpoints" / "train_log.csv"))
     ap.add_argument("--out", default=None, help="file ảnh (mặc định: cùng thư mục, đuôi .png)")
     ap.add_argument("--window", type=int, default=5, help="cửa sổ làm mượt (số điểm log)")
     ap.add_argument("--show", action="store_true")
