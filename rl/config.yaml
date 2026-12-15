@@ -1,93 +1,8 @@
-
-train:
-  # true  = huấn luyện mạng PPO độc lập (rl/ppo, tham số ở mục `ppo.train` cuối file)
-  # false = huấn luyện mạng chính sách đã thiết kế (REINFORCE + baseline POMO, các tham số bên dưới)
-  ppo: false
-
-  # dữ liệu
-  pool: 1000            # số instance train cố định; 0 = dùng curriculum theo `stages`
-  pool_seed: 2024
-  stages: [10, 20, 50, 100]   # chỉ dùng khi pool = 0 (số nút thông tin mỗi giai đoạn)
-
-  # vòng huấn luyện 
-  iters: [200]          # số vòng mỗi giai đoạn (1 giá trị = dùng chung)
-  batch_inst: 4         # số instance mỗi vòng
-  n_lam: 4              # số lambda mỗi instance
-  n_traj: 32            # số quỹ đạo mỗi (instance, lambda)
-  lr: 0.00005
-  wd: 0.000001
-  ent: 0.01             # hệ số entropy ban đầu (giảm tuyến tính về 0)
-  grad_clip: 1.0
-  chunk: 256            # số bước mỗi chunk khi tính loss (giảm nếu thiếu RAM)
-  scalar: tcheby        # tcheby | weighted
-  seed: 0
-
-  # kích thước mạng
-  d: 128
-  layers: 4
-  heads: 8
-  ffn: 512
-
-  # checkpoint
-  init: null            # checkpoint khởi tạo (vd: outputs/checkpoints/last.pt), null = train từ đầu
-  out: outputs/checkpoints   # thư mục lưu checkpoint
-  save_every: 50
-
-
-# python -m rl.core.nsga2_kl_rl  (giải instance bằng NSGA-II + policy)
-solve:
-  # instance
-  subfolder: null       
-  filename: null        
-
-  # policy
-  ckpt: outputs/checkpoints/last.pt   # "none" = mạng ngẫu nhiên (baseline NSGA-II thuần)
-  mode: online          # online (cập nhật mạng khi chạy) | offline
-
-  # NSGA-II
-  pop: 100
-  gen: 100
-  M: 100                # Das-Dennis: |Lambda| = M + 1
-  ops: [O1, O2, O3, O4, O5, O6] # toán tử (O5 = thang Pareto; O6 = GA kiểu moo NSGA-II: lai ghép + đột biến + giải mã)
-  # O6 - toán tử của moo NSGA-II (cặp cha ngẫu nhiên, lai ghép uniform tập nút + lộ trình, đột biến add/drop/swap/
-  # route/poly, giải mã chèn tham lam), cài trong rl/core/operators.py
-  ga_mode: island       # island = đảo GA riêng, con chỉ vào archive kết quả -> quỹ đạo O1-O5 không đổi, HV không giảm
-                        # shared = con O6 vào thẳng quần thể RL (N200 tốt hơn, N100 có thể giảm nhẹ)
-  ga_n: 20              # số con O6 mỗi thế hệ
-  ga_pop: 50            # kích thước quần thể đảo GA (island)
-  ga_cx: 0.9            # xác suất lai ghép (= crossover_rate của moo)
-  ga_mut: 0.3           # xác suất đột biến (= mutation_rate của moo)
-  init_heur: true       # khởi tạo heuristic kiểu moo (sweep + láng giềng gần nhất / ngẫu nhiên); island: cho đảo GA
-  rho: [0.2, 0.4]       # tỉ lệ cung bị phá ở O2
-  ls_steps: 20          # số bước tìm kiếm cục bộ ở O4
-  o5_steps: 3           # số bước chèn / xóa mỗi phía của O5
-  polish: 0.5           # xác suất đánh bóng (thứ tự bay + đổi cung) mỗi con do mạng sinh ra (O1-O3); 0 = tắt
-  seed: 42
-  time_limit: null      # giây; null = không giới hạn
-  log_every: 5
-
-  # cập nhật online
-  U: 10                 # cập nhật mạng mỗi U thế hệ
-  online_lr: 0.00003
-  n_lam: 4
-  n_traj: 16
-  max_elite: 64
-  alpha: 0.5            # trọng số mất mát bắt chước elite
-  scalar: tcheby
-  # PPO online (thích nghi theo instance kiểu EAS): chỉ tinh chỉnh adapter có điều kiện lambda của PPONet
-  # bằng PPO-clip (baseline chung theo lambda) + alpha * NLL bắt chước elite; dùng U, n_lam, n_traj, max_elite ở trên
-  adapt_lr: 0.001
-  adapt_epochs: 4
-  adapt_mb: 512
-  adapt_clip: 0.2
-
-  out: outputs/result        # thư mục lưu kết quả
-
-
 # ====================================================================
-# PPO độc lập (rl/ppo) - không dùng gì trong rl/core
-#   huấn luyện: python ppo/train.py            (hoặc train.ppo: true rồi python core/train.py)
-#   giải      : python ppo/solve.py --subfolder S/N10
+# Mạng PPO (rl/ppo)
+#   huấn luyện: python ppo/train.py
+#   giải      : python ppo/solve.py --subfolder S/N10            (PPO độc lập)
+#               python -m rl.ppo.nsga2 --subfolder S/N10          (NSGA-II + PPO, chạy từ thư mục gốc dự án)
 # Đường dẫn tương đối tính từ thư mục rl/.
 # ====================================================================
 ppo:
@@ -117,7 +32,15 @@ ppo:
     lr_min: 0.1
     baseline: group             # gae = lợi thế GAE từ critic; group = R(tau) - trung bình nhóm cùng lambda (kiểu POMO)
     group: 4                    # số quỹ đạo (phép D4 khác nhau) mỗi lambda -> n_traj / group lambda mỗi instance
+    vf_detach: null             # null = tự động (bật khi baseline=group): critic không dùng cho lợi thế thì không
+                                # được kéo thân mạng chung (tránh xung đột hướng tối ưu, xem COLA)
     val_count: 3                # số instance validation mỗi (cỡ, phân bố) -> 54 instance chọn best.pt
+    # thành phần lấy từ COLA (Li et al., NeurIPS 2025) - mặc định tắt (= PPO thường)
+    mb_mode: mixed              # mixed = minibatch trộn mọi lambda; lambda = mỗi minibatch một sở thích (COLA)
+    cor_beta: 0.0               # COR trên chính sách: trọng số beta (COLA dùng 1.0); 0 = tắt; cần mb_mode: lambda
+    cor_c: 0.25                 # ngưỡng xung đột c: độ cứng rho < c -> phạt KL(pi_old || pi) ở sở thích khác
+    cor_mb: 256                 # số bước tối đa của lambda_j mỗi lần đo độ cứng
+    oadm_coef: 0.0              # OADM: trọng số mất mát động học tiềm ẩn (lambda bị che); 0 = tắt
     gamma: 1.0
     gae_lambda: 0.95
     target_kl: 0.03             # dừng sớm các epoch khi KL vượt ngưỡng; null = tắt
@@ -140,10 +63,9 @@ ppo:
   solve:
     # false = PPO độc lập (greedy + lấy mẫu theo lambda, không NSGA-II) -> ghi vào `out`
     # true  = PPO + NSGA-II (mạng PPO làm toán tử O1-O4 của core/nsga2_kl_rl, offline; tham số NSGA-II
-    #         pop/gen/ops/... lấy ở mục `solve` phía trên) -> ghi vào `nsga2_out`
+    #         pop/gen/ops/mating/... lấy ở mục `solve` phía trên) -> ghi vào `nsga2_out`
     nsga2: false
     nsga2_out: outputs/ppo_nsga2
-    nsga2_mode: online          # online = tinh chỉnh adapter theo instance khi chạy NSGA-II; offline = mạng cố định
     ckpt: outputs/ppo/checkpoints/best.pt
     M: 100                      # |Lambda| = M + 1
     rounds: 10                  # số vòng lấy mẫu sau vòng greedy (= "thế hệ" trong history)
@@ -153,3 +75,29 @@ ppo:
     seed: 42
     log_every: 5
     out: ../moo/result/ppo      # định dạng moo -> dùng thẳng moo/compare.py
+
+  # python -m rl.ppo.nsga2  (NSGA-II + PPO, mạng cố định; ppo/solve.py --nsga2 cũng dùng mục này)
+  nsga2:
+    ckpt: outputs/ppo/checkpoints/best.pt   # "none" = PPONet khởi tạo ngẫu nhiên (baseline không học)
+    pop: 100
+    gen: 100
+    M: 100                # Das-Dennis: |Lambda| = M + 1
+    ops: [O1, O2, O3, O4, O5]
+    scalar: weighted      # gán lambda / O4 khớp với phần thưởng tổng có trọng số của PPO
+    mating: pfg           # pfg = lưới mặt Pareto kiểu PFG-MOEA; tournament = giải đấu NSGA-II
+    GK: 10
+    sigma: 0.01
+    pls: true             # O4 = tìm kiếm cục bộ Pareto
+    o4_archive: 0.5
+    o2_route: 0.3
+    o4_route: 0.3
+    o4_extreme: 0.1
+    init_heur: true       # bổ sung quần thể đầu bằng khởi tạo heuristic kiểu moo
+    rho: [0.2, 0.4]       # tỉ lệ cung bị phá ở O2
+    ls_steps: 20          # số bước tìm kiếm cục bộ ở O4
+    o5_steps: 3           # số bước chèn / xóa mỗi phía của O5
+    polish: 0.5           # xác suất đánh bóng mỗi con do mạng sinh ra (O1-O3)
+    seed: 42
+    time_limit: null
+    log_every: 5
+    out: outputs/ppo_nsga2

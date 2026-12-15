@@ -33,23 +33,16 @@ class Env:
         True  = nút được chèn vào vị trí RẺ NHẤT (theo năng lượng) của sortie đang mở; đặc trưng / mask tính theo
                 vị trí đó -> mạng chỉ cần chọn TẬP nút, thứ tự bay do môi trường lo (không phí pin vì thứ tự kém).
                 Bước teacher forcing vẫn nối cuối để tái tạo đúng sortie được hướng dẫn.
-    route_guide / arc_guide / guide_free / blocked: teacher forcing cho toán tử O2/O3 của NSGA-II
-    (cùng ngữ nghĩa với rl/core/environment.Env). Bước được hướng dẫn áp dụng thẳng, không hỏi mạng, không ghi
-    vào quỹ đạo -> chỉ dùng khi giải (record=False), không dùng khi huấn luyện.
+    route_guide / arc_guide / guide_free / blocked: teacher forcing cho toán tử O2/O3 của NSGA-II.
+    Bước được hướng dẫn áp dụng thẳng, không hỏi mạng, không ghi vào quỹ đạo -> chỉ dùng khi giải (record=False), không dùng khi huấn luyện.
         route_guide: [[nút đường của xe k], ...] - đi theo nếu mask cho phép, ngược lại để mạng chọn
         arc_guide  : {(k, idx): [seq, ...]} - sortie giữ lại trên cung idx của xe k
         guide_free : cung không có trong arc_guide: True = mạng chọn tự do, False = bỏ trống
-        blocked    : nút thông tin giữ chỗ cho sortie được giữ (mạng không được chọn)
-    imitate=True: bước được hướng dẫn mà có >= 2 hành động hợp lệ KHÔNG áp dụng thẳng, mà dừng lại với self.obs
-        và self.forced = hành động hướng dẫn -> người gọi step(self.forced) để ghi quỹ đạo của một lời giải cho
-        trước (học bắt chước elite, xem nsga_ctx.replay)."""
+        blocked    : nút thông tin giữ chỗ cho sortie được giữ (mạng không được chọn)"""
 
     INSERT = False
 
-    def __init__(self, inst, lam, aug=0, route_guide=None, arc_guide=None, guide_free=True, blocked=None,
-                 imitate=False):
-        self.imitate = imitate
-        self.forced = None
+    def __init__(self, inst, lam, aug=0, route_guide=None, arc_guide=None, guide_free=True, blocked=None):
         self.I, self.P = inst, inst.P
         P = self.P
         self.n = inst.n
@@ -82,21 +75,18 @@ class Env:
         if record:
             self.traj.append({**self.obs, "act": int(action), "logp": float(logp), "value": float(value), "r": 0.0})
         self._acc = 0.0
-        self._apply(int(action), append=self.forced is not None and int(action) == self.forced)
+        self._apply(int(action))
         self._advance()
         if record:
             self.traj[-1]["r"] += self._acc
 
     def _advance(self):
         """Áp dụng các bước bắt buộc cho tới khi cần một quyết định thật (self.obs) hoặc kết thúc."""
-        self.obs, self.forced = None, None
+        self.obs = None
         while not self.done:
             mask = self._mask()
             g = self._guide(mask)
             if g is not None:                      # teacher forcing
-                if self.imitate and int(mask.sum()) > 1:
-                    self.obs, self.forced = self._observe(mask), g
-                    return
                 self._apply(g, append=True)
                 continue
             if self.stage == 2 and self.blocked.any():

@@ -1,11 +1,10 @@
 """Giải instance TD-TOP bằng chính sách PPO đã huấn luyện. Hai chế độ, chọn bằng `nsga2` (config) / --nsga2:
 
 nsga2 = false (mặc định): PPO độc lập - thuần RL, không tiến hóa / tìm kiếm cục bộ (mô tả bên dưới).
-nsga2 = true            : PPO + NSGA-II - mạng PPO làm toán tử O1-O5 của rl/core/nsga2_kl_rl
-    (nsga2_mode: online = tinh chỉnh adapter theo instance + học bắt chước elite; offline = mạng cố định).
-    Tham số NSGA-II (pop, gen, ops, rho, ls_steps, ...) lấy từ mục `solve` trong config.yaml; có thể ghi đè
-    trên dòng lệnh, vd --gen 50 --ops O1 O2 O3 (tham số lạ được chuyển thẳng cho nsga2_kl_rl).
-    Kết quả ghi theo định dạng của nsga2_kl_rl vào `nsga2_out`/<subfolder>/<file>.json.
+nsga2 = true            : PPO + NSGA-II - mạng PPO (cố định) làm toán tử O1-O5 của rl/ppo/nsga2.
+    Tham số NSGA-II (pop, gen, ops, rho, ls_steps, ...) lấy từ mục `ppo.nsga2` trong config.yaml; có thể ghi đè
+    trên dòng lệnh, vd --gen 50 --ops O1 O2 O3 (tham số lạ được chuyển thẳng cho rl/ppo/nsga2).
+    Kết quả ghi theo định dạng của rl/ppo/nsga2 vào `nsga2_out`/<subfolder>/<file>.json.
 
 PPO độc lập, với mỗi instance:
   vòng 0      : giải mã tham lam tại M+1 lambda Das-Dennis x 8 phép D4
@@ -151,14 +150,12 @@ def build_parser():
     p.add_argument("--log-every", type=int)
     p.add_argument("--out", type=str)
     p.add_argument("--nsga2", action=argparse.BooleanOptionalAction,
-                   help="bật: PPO + NSGA-II (rl/core/nsga2_kl_rl); tắt (--no-nsga2): PPO độc lập")
+                   help="bật: PPO + NSGA-II (rl/ppo/nsga2); tắt (--no-nsga2): PPO độc lập")
     p.add_argument("--nsga2-out", type=str, help="thư mục kết quả khi bật --nsga2")
-    p.add_argument("--nsga2-mode", choices=["online", "offline"],
-                   help="online = tinh chỉnh adapter PPO theo instance trong lúc chạy NSGA-II; offline = mạng cố định")
     p.set_defaults(**{"data_root": str(DATA_ROOT), "ckpt": str(RL_DIR / "outputs/ppo/checkpoints/best.pt"), "M": 100,
                       "rounds": 10, "n_samples": 8, "time_limit": None, "chunk": 1024, "seed": 42, "log_every": 5,
                       "out": str(RL_DIR.parent / "moo/result/ppo"), "nsga2": False,
-                      "nsga2_out": str(RL_DIR / "outputs/ppo_nsga2"), "nsga2_mode": "online"})
+                      "nsga2_out": str(RL_DIR / "outputs/ppo_nsga2")})
     cfg_path = sys.argv[sys.argv.index("--config") + 1] if "--config" in sys.argv else None
     p.set_defaults(**load_config("solve", cfg_path))
     return p
@@ -196,9 +193,9 @@ def main(argv=None):
 
 
 def run_nsga2(args, extra):
-    """PPO + NSGA-II: chuyển sang rl/core/nsga2_kl_rl với checkpoint PPO (mode = nsga2_mode)."""
-    from rl.core import nsga2_kl_rl
-    argv = ["--ckpt", str(args.ckpt), "--mode", args.nsga2_mode, "--data-root", str(args.data_root),
+    """PPO + NSGA-II: chuyển sang rl/ppo/nsga2 với checkpoint PPO (mạng cố định)."""
+    from . import nsga2
+    argv = ["--ckpt", str(args.ckpt), "--data-root", str(args.data_root),
             "--M", str(args.M), "--seed", str(args.seed), "--out", str(rl_path(args.nsga2_out))]
     if args.subfolder:
         argv += ["--subfolder", args.subfolder]
@@ -206,8 +203,8 @@ def run_nsga2(args, extra):
         argv += ["--filename", args.filename]
     if args.time_limit:
         argv += ["--time-limit", str(args.time_limit)]
-    print(f"PPO + NSGA-II ({args.nsga2_mode}): ckpt={args.ckpt} -> {rl_path(args.nsga2_out)}", flush=True)
-    nsga2_kl_rl.main(argv + list(extra))
+    print(f"PPO + NSGA-II: ckpt={args.ckpt} -> {rl_path(args.nsga2_out)}", flush=True)
+    nsga2.main(argv + list(extra))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Huấn luyện PPO độc lập cho TD-TOP (không dùng rl/core).
+"""Huấn luyện mạng PPO cho TD-TOP.
 
 Mỗi vòng:
   1. Lấy `batch_inst` instance từ tập train (sinh bằng data/data.py, seed >= data_seed, không trùng bộ test 42-46).
@@ -10,12 +10,26 @@ Mỗi vòng:
   4. `epochs` lượt, minibatch `mb` bước (theo từng instance, encoder chạy lại mỗi minibatch):
         L = -mean min(r A, clip(r, 1-eps, 1+eps) A) + vf_coef * mean (V - R)^2 - c_H * mean H(pi)
      dừng sớm khi KL xấp xỉ > target_kl. c_H giảm tuyến tính về 0.
-  5. Mỗi `eval_every` vòng: giải mã tham lam trên tập validation cố định -> HV trung bình (theo dõi hội tụ thật).
+     --baseline group: lợi thế = R(tau) - trung bình nhóm cùng lambda; critic không dùng cho lợi thế nên học trên
+     đặc trưng detach (--vf-detach, mặc định bật theo baseline) -> mất mát giá trị không gây xung đột hướng tối ưu
+     với actor trên thân mạng dùng chung (vấn đề "tug-of-war" mà COLA chỉ ra).
+  5. Mỗi `eval_every` vòng: giải mã tham lam trên tập validation cố định -> HV và UT (expected utility, như COLA)
+     trung bình; best.pt chọn theo HV.
+
+Thành phần lấy từ COLA (Li et al., NeurIPS 2025), mặc định tắt:
+  --mb-mode lambda   mỗi minibatch chỉ chứa quỹ đạo của MỘT sở thích lambda (COLA, Phụ lục D, Bảng 7: tối ưu theo
+                     một sở thích mỗi bước tốt hơn trộn nhiều sở thích).
+  --cor-beta b       COR (Conflict Objective Regularization, Eq. 6-8) chuyển từ critic sang chính sách (critic không
+                     dùng khi baseline nhóm): rho = cos(grad L_PPO(lambda_i), grad L_PPO(lambda_j)) trên tham số sau
+                     encoder; rho < c -> L += b * (c - rho) * KL(pi_old || pi) trên trạng thái của lambda_j
+                     (ước lượng k3 từ hành động đã lấy mẫu; pi_old = chính sách thu thập dữ liệu, thay Q_old).
+  --oadm-coef a      OADM (Objective-agnostic Latent Dynamics Model, Eq. 3): z = ngữ cảnh với lambda bị che
+                     (PPONet.latent), D(z_t, khóa của a_t) dự đoán z_{t+1} (đích cắt gradient, MSE trên vector đã
+                     chuẩn hóa) -> thân mạng dùng chung học biểu diễn động học chung cho mọi sở thích.
 
 Chạy (trong thư mục rl):
     python ppo/train.py
     python ppo/train.py --iters 500 --sizes S10 S20 S30 L100 --out outputs/ppo/checkpoints
-Hoặc đặt `train.ppo: true` trong config.yaml rồi chạy python core/train.py.
 """
 
 import sys
@@ -31,6 +45,8 @@ import time
 
 import numpy as np
 import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 from .common import N_AUG, Instance, das_dennis, gen_train_data, hv_norm, load_config, nondominated, rl_path, set_seed
 from .env import Env
@@ -92,33 +108,122 @@ def pack(inst, envs):
     bt = collate(steps)
     dev = _m.DEVICE
     f = lambda k: torch.tensor([s[k] for s in steps], dtype=torch.float32, device=dev)
+    gid, nxt, i0 = [], [], 0
+    for e in envs:                      # nhóm lambda của mỗi bước + chỉ số bước quyết định kế tiếp (-1: hết quỹ đạo)
+        L = len(e.traj)
+        gid += [getattr(e, "gid", 0)] * L
+        nxt += list(range(i0 + 1, i0 + L)) + ([-1] if L else [])
+        i0 += L
     return {"inst": inst, "bt": bt, "act": torch.tensor([s["act"] for s in steps], device=dev), "old_lp": f("logp"),
-            "old_v": f("value"), "adv": f("adv"), "ret": f("ret"), "n": len(steps)}
+            "old_v": f("value"), "adv": f("adv"), "ret": f("ret"), "n": len(steps),
+            "gid": np.asarray(gid), "nxt": torch.tensor(nxt, device=dev)}
 
 
 def sub(bt, idx):
     return {k: v[idx] for k, v in bt.items()}
 
 
+class Transition(nn.Module):
+    """Mô hình chuyển trạng thái tiềm ẩn của OADM: D(z_t, k_{a_t}) -> z_{t+1}. Chỉ dùng khi huấn luyện."""
+
+    def __init__(self, d, h=256):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(2 * d, h), nn.ReLU(), nn.Linear(h, h), nn.ReLU(), nn.Linear(h, d))
+
+    def forward(self, z, ka):
+        return self.net(torch.cat([z, ka], -1))
+
+
+def head_params(net):
+    """Tham số sau encoder (ngữ cảnh, glimpse, con trỏ, adapter): nơi đo độ cứng của COR."""
+    skip = ("inp.", "enc.", "enc_norm.", "value.")
+    return [p for n, p in net.named_parameters() if p.requires_grad and not n.startswith(skip)]
+
+
+def minibatches(d, args, rng):
+    """mb_mode mixed: hoán vị ngẫu nhiên mọi bước; lambda: mỗi minibatch chỉ một nhóm lambda (COLA).
+    -> list (chỉ số nhóm | None, idx)."""
+    dev = _m.DEVICE
+    if args.mb_mode == "lambda":
+        out = []
+        for g in rng.permutation(np.unique(d["gid"])):
+            p = rng.permutation(np.flatnonzero(d["gid"] == g))
+            out += [(int(g), torch.from_numpy(p[s:s + args.mb]).to(dev)) for s in range(0, len(p), args.mb)]
+        return out
+    perm = torch.from_numpy(rng.permutation(d["n"])).to(dev)
+    return [(None, perm[s:s + args.mb]) for s in range(0, d["n"], args.mb)]
+
+
+def surrogate(net, H, d, idx, args, detach_v=True):
+    logp, v = net(H, sub(d["bt"], idx), detach_v=detach_v)
+    lpa = logp.gather(1, d["act"][idx, None]).squeeze(1)
+    ratio = torch.exp(lpa - d["old_lp"][idx])
+    adv = d["adv"][idx]
+    pol = -torch.min(ratio * adv, ratio.clamp(1 - args.clip, 1 + args.clip) * adv).mean()
+    return pol, logp, v, lpa, ratio
+
+
+def cor_term(net, H, d, g, pol, args, rng, st):
+    """COR (COLA Eq. 6-8) trên chính sách: đo độ cứng giữa sở thích của minibatch hiện tại và một sở thích khác
+    lambda_j cùng instance; xung đột (rho < c) -> phạt KL(pi_old || pi) trên trạng thái của lambda_j."""
+    groups = np.unique(d["gid"])
+    if g is None:
+        return None
+    others = groups[groups != g]
+    if not len(others):
+        return None
+    j = np.flatnonzero(d["gid"] == rng.choice(others))
+    if len(j) > args.cor_mb:
+        j = rng.choice(j, args.cor_mb, replace=False)
+    jdx = torch.from_numpy(j).to(_m.DEVICE)
+    pol_j, _, _, lpa_j, ratio_j = surrogate(net, H, d, jdx, args)
+    ps = head_params(net)
+    gi = torch.autograd.grad(pol, ps, retain_graph=True, allow_unused=True)
+    gj = torch.autograd.grad(pol_j, ps, retain_graph=True, allow_unused=True)
+    vi = torch.cat([(x if x is not None else torch.zeros_like(p)).reshape(-1) for x, p in zip(gi, ps)])
+    vj = torch.cat([(x if x is not None else torch.zeros_like(p)).reshape(-1) for x, p in zip(gj, ps)])
+    rho = float(torch.dot(vi, vj) / (vi.norm() * vj.norm() + 1e-12))
+    st["rho"] += rho
+    st["n_rho"] += 1
+    w = max(args.cor_c - rho, 0.0)
+    if w <= 0:
+        return None
+    kl = ((ratio_j - 1.0) - (lpa_j - d["old_lp"][jdx])).mean()      # k3: KL(pi_old || pi), >= 0
+    st["n_cor"] += 1
+    st["cor_kl"] += float(kl.detach())
+    return args.cor_beta * w * kl
+
+
+def oadm_term(net, trans, H, d, idx):
+    """OADM (COLA Eq. 3): || norm(D(z_t, k_{a_t})) - norm(sg z_{t+1}) ||^2 trên các bước có bước kế tiếp."""
+    nx = d["nxt"][idx]
+    ok = nx >= 0
+    if not bool(ok.any()):
+        return None
+    cur, nxt = idx[ok], nx[ok]
+    z, keys = net.latent(H, sub(d["bt"], cur))
+    ka = keys[torch.arange(len(cur), device=keys.device), d["act"][cur]]
+    pred = trans(z, ka)
+    with torch.no_grad():
+        zt, _ = net.latent(H, sub(d["bt"], nxt))
+    return (F.normalize(pred, dim=-1) - F.normalize(zt, dim=-1)).pow(2).sum(-1).mean()
+
+
 # ====================================================================
 # Cập nhật PPO
 # ====================================================================
-def ppo_update(net, opt, data, args, c_h, rng):
-    st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0}
+def ppo_update(net, opt, data, args, c_h, rng, trans=None):
+    st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0,
+          "rho": 0.0, "n_rho": 0, "n_cor": 0, "cor_kl": 0.0, "oadm": 0.0, "n_oadm": 0}
     n_mb = 0
+    params = list(net.parameters()) + (list(trans.parameters()) if trans is not None else [])
     for ep in range(args.epochs):
         kl_sum, cnt = 0.0, 0
         for di in rng.permutation(len(data)):
             d = data[di]
-            perm = torch.from_numpy(rng.permutation(d["n"])).to(_m.DEVICE)
-            for s in range(0, d["n"], args.mb):
-                idx = perm[s:s + args.mb]
+            for g, idx in minibatches(d, args, rng):
                 H = encode_instance(net, d["inst"], grad=True)
-                logp, v = net(H, sub(d["bt"], idx))
-                lpa = logp.gather(1, d["act"][idx, None]).squeeze(1)
-                ratio = torch.exp(lpa - d["old_lp"][idx])
-                adv = d["adv"][idx]
-                pol = -torch.min(ratio * adv, ratio.clamp(1 - args.clip, 1 + args.clip) * adv).mean()
+                pol, logp, v, lpa, ratio = surrogate(net, H, d, idx, args, detach_v=args.vf_detach)
                 if args.vclip:
                     v_c = d["old_v"][idx] + (v - d["old_v"][idx]).clamp(-args.vclip, args.vclip)
                     vl = torch.max((v - d["ret"][idx]) ** 2, (v_c - d["ret"][idx]) ** 2).mean()
@@ -126,9 +231,19 @@ def ppo_update(net, opt, data, args, c_h, rng):
                     vl = ((v - d["ret"][idx]) ** 2).mean()
                 ent = -(logp.exp() * logp).sum(1).mean()
                 loss = pol + args.vf_coef * vl - c_h * ent
+                if args.cor_beta > 0:
+                    cor = cor_term(net, H, d, g, pol, args, rng, st)
+                    if cor is not None:
+                        loss = loss + cor
+                if trans is not None and args.oadm_coef > 0:
+                    oa = oadm_term(net, trans, H, d, idx)
+                    if oa is not None:
+                        loss = loss + args.oadm_coef * oa
+                        st["oadm"] += float(oa.detach())
+                        st["n_oadm"] += 1
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
-                gn = float(torch.nn.utils.clip_grad_norm_(net.parameters(), args.grad_clip))
+                gn = float(torch.nn.utils.clip_grad_norm_(params, args.grad_clip))
                 opt.step()
                 with torch.no_grad():
                     kl_sum += float((d["old_lp"][idx] - lpa).sum())
@@ -145,6 +260,10 @@ def ppo_update(net, opt, data, args, c_h, rng):
             break
     for k in ("pol", "vloss", "ent", "clip", "gnorm"):
         st[k] /= max(1, n_mb)
+    st["cor_frac"] = st["n_cor"] / max(1, st["n_rho"])
+    st["rho"] /= max(1, st["n_rho"])
+    st["cor_kl"] /= max(1, st["n_cor"])
+    st["oadm"] /= max(1, st["n_oadm"])
     return st
 
 
@@ -153,15 +272,22 @@ def ppo_update(net, opt, data, args, c_h, rng):
 # ====================================================================
 @torch.no_grad()
 def evaluate(net, val, M=10):
-    hvs = []
+    """-> (HV, UT) trung bình trên tập validation.
+    UT (expected utility, như COLA): UT = E_lambda[ max_{r in R} lambda^T r ], r = (f1/F1_REF, -f2/F2_REF) của tập lời
+    giải tham lam R. HV có thể vẫn cao nhờ đa dạng D4 dù mạng bỏ qua lambda; UT bổ sung góc nhìn theo sở thích."""
+    Lam = das_dennis(M)
+    hvs, uts = [], []
     for inst in val:
         H = encode_instance(net, inst)
-        envs = [Env(inst, lam, aug=a) for lam in das_dennis(M) for a in range(N_AUG)]
+        envs = [Env(inst, lam, aug=a) for lam in Lam for a in range(N_AUG)]
         rollout(net, inst, envs, H=H, greedy=True, record=False)
         P = inst.P
         pts = [P.normalize(*e.objectives()) for e in envs if e.feasible]
         hvs.append(hv_norm(nondominated(pts, key=lambda p: p)))
-    return float(np.mean(hvs))
+        if pts:
+            R = np.array([(1.0 - o1, -o2) for o1, o2 in pts])           # vector lợi ích (cực đại)
+            uts.append(float((Lam @ R.T).max(1).mean()))
+    return float(np.mean(hvs)), float(np.mean(uts)) if uts else 0.0
 
 
 # ====================================================================
@@ -210,8 +336,18 @@ def build_parser():
                    help="gae = lợi thế GAE từ critic; group = R(tau) - trung bình nhóm cùng lambda (kiểu POMO)")
     p.add_argument("--group", type=int, help="số quỹ đạo (phép D4 khác nhau) mỗi lambda khi --baseline group")
     p.add_argument("--val-count", type=int, help="số instance validation mỗi (kích thước, phân bố)")
+    p.add_argument("--mb-mode", choices=["mixed", "lambda"],
+                   help="mixed = minibatch trộn mọi lambda; lambda = mỗi minibatch một sở thích (COLA)")
+    p.add_argument("--cor-beta", type=float, help="COR (COLA) trên chính sách: trọng số beta; 0 = tắt")
+    p.add_argument("--cor-c", type=float, help="COR: ngưỡng xung đột c (độ cứng rho < c -> điều chuẩn)")
+    p.add_argument("--cor-mb", type=int, help="COR: số bước tối đa của lambda_j mỗi lần đo")
+    p.add_argument("--oadm-coef", type=float, help="OADM (COLA): trọng số mất mát động học tiềm ẩn; 0 = tắt")
+    p.add_argument("--vf-detach", action=argparse.BooleanOptionalAction,
+                   help="critic học trên đặc trưng detach (không kéo thân mạng chung). Mặc định: bật khi "
+                        "--baseline group (critic không dùng cho lợi thế), tắt khi --baseline gae")
     p.set_defaults(**{"lr_sched": "const", "lr_min": 0.1, "ent_min": 0.0, "baseline": "gae", "group": 4,
-                      "val_count": 1})
+                      "val_count": 1, "vf_detach": None, "mb_mode": "mixed", "cor_beta": 0.0, "cor_c": 0.25,
+                      "cor_mb": 256, "oadm_coef": 0.0})
     p.set_defaults(**{"insert": True, "adv_norm": "instance", "size_weights": None, "data_dir": "ppo/data", "sizes": ["S10", "S20", "S30", "L100"], "count": 10,
                       "data_seed": 1000, "iters": 300, "batch_inst": 4, "n_traj": 32, "lr": 1e-4, "epochs": 4,
                       "mb": 512, "clip": 0.2, "vclip": 0.0, "vf_coef": 0.5, "ent": 0.01, "gamma": 1.0,
@@ -229,6 +365,8 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
+    if args.vf_detach is None:
+        args.vf_detach = args.baseline == "group"
     set_seed(args.seed)
     dev = _m.set_device(args.device)
     print(f"device={dev}" + (f" ({torch.cuda.get_device_name(0)})" if dev.type == "cuda" else ""), flush=True)
@@ -261,12 +399,23 @@ def main(argv=None):
     sw = sw / sw.sum()
     print(f"insert={Env.INSERT} adv_norm={args.adv_norm} size_weights={dict(zip(args.sizes, sw.round(3)))}", flush=True)
     print(f"lr={args.lr} sched={args.lr_sched} lr_min={args.lr_min} ent={args.ent}->{args.ent_min} "
-          f"baseline={args.baseline}" + (f" group={args.group}" if args.baseline == "group" else ""), flush=True)
+          f"baseline={args.baseline}" + (f" group={args.group}" if args.baseline == "group" else "")
+          + f" vf_detach={args.vf_detach}", flush=True)
 
     def pick():
         lst = by_size[args.sizes[int(rng.choice(len(args.sizes), p=sw))]]
         return lst[int(rng.integers(len(lst)))]
-    opt = torch.optim.Adam(net.parameters(), lr=args.lr)
+    trans = None
+    if args.oadm_coef > 0:
+        trans = Transition(net.d).to(dev)
+        if args.init:
+            ck0 = torch.load(args.init, map_location="cpu", weights_only=False)
+            if ck0.get("oadm"):
+                trans.load_state_dict(ck0["oadm"])
+    print(f"COLA: mb_mode={args.mb_mode} cor_beta={args.cor_beta} cor_c={args.cor_c} oadm_coef={args.oadm_coef}",
+          flush=True)
+    opt = torch.optim.Adam(list(net.parameters()) + (list(trans.parameters()) if trans is not None else []),
+                           lr=args.lr)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / "train_log.csv"
@@ -274,7 +423,8 @@ def main(argv=None):
     log_f = open(log_path, "w" if new_log else "a", newline="", encoding="utf-8")
     log = csv.writer(log_f)
     if new_log:
-        log.writerow(["it", "ret", "f1n", "f2n", "infeasible", "ent", "kl", "clip", "vloss", "gnorm", "val_hv", "t"])
+        log.writerow(["it", "ret", "f1n", "f2n", "infeasible", "ent", "kl", "clip", "vloss", "gnorm", "val_hv", "t",
+                      "val_ut", "rho", "cor_frac", "oadm"])
     print(f"PPO: {sum(p.numel() for p in net.parameters()) / 1e6:.2f}M tham số -> {out}", flush=True)
 
     best = -1.0
@@ -312,27 +462,36 @@ def main(argv=None):
                 m, s = allv.mean(), allv.std() + 1e-8
                 for d in data:
                     d["adv"] = (d["adv"] - m) / s
-            st = ppo_update(net, opt, data, args, c_h, rng)
+            st = ppo_update(net, opt, data, args, c_h, rng, trans)
         else:
-            st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0}
-        val_hv = evaluate(net, val) if (args.eval_every and it % args.eval_every == 0) or it == args.iters else None
+            st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0,
+                  "rho": 0.0, "cor_frac": 0.0, "oadm": 0.0}
+        val_hv = val_ut = None
+        if (args.eval_every and it % args.eval_every == 0) or it == args.iters:
+            val_hv, val_ut = evaluate(net, val)
         row = [it, np.mean(rets), np.mean(f1n) if f1n else 0.0, np.mean(f2n) if f2n else 0.0, np.mean(infeas),
                st["ent"], st["kl"], st["clip"], st["vloss"], st["gnorm"],
-               "" if val_hv is None else val_hv, time.time() - t0]
+               "" if val_hv is None else val_hv, time.time() - t0, "" if val_ut is None else val_ut,
+               st["rho"], st["cor_frac"], st["oadm"]]
         log.writerow(row)
         log_f.flush()
         if it % args.log_every == 0 or it == 1 or val_hv is not None:
             msg = (f"[PPO] it {it}/{args.iters}  R={row[1]:.4f}  f1n={row[2]:.3f}  f2n={row[3]:.4f}  "
                    f"infeasible={row[4]:.3f}  ent={st['ent']:.3f}  kl={st['kl']:.4f}  clip={st['clip']:.3f}  "
-                   f"vloss={st['vloss']:.5f}  gnorm={st['gnorm']:.2f}  ep={st['ep']}  t={row[-1]:.0f}s")
+                   f"vloss={st['vloss']:.5f}  gnorm={st['gnorm']:.2f}  ep={st['ep']}  t={row[11]:.0f}s")
+            if args.cor_beta > 0:
+                msg += f"  rho={st['rho']:.2f} cor={st['cor_frac']:.2f}"
+            if trans is not None:
+                msg += f"  oadm={st['oadm']:.3f}"
             if val_hv is not None:
-                msg += f"  | val_HV={val_hv:.4f}"
+                msg += f"  | val_HV={val_hv:.4f} val_UT={val_ut:.4f}"
             print(msg, flush=True)
         if val_hv is not None and val_hv > best:
             best = val_hv
-            net.save(out / "best.pt", {"it": it, "val_hv": val_hv})
+            net.save(out / "best.pt", {"it": it, "val_hv": val_hv, "val_ut": val_ut,
+                                       "oadm": trans.state_dict() if trans is not None else None})
         if it % args.save_every == 0 or it == args.iters:
-            net.save(out / "last.pt", {"it": it})
+            net.save(out / "last.pt", {"it": it, "oadm": trans.state_dict() if trans is not None else None})
     log_f.close()
     print(f"xong: best val_HV={best:.4f}, checkpoint tại {out}", flush=True)
     return net

@@ -2,7 +2,7 @@
 các thuật toán moo (moo/result/<algo>) — chỉ ĐỌC kết quả, không sửa gì trong moo.
 
 Thang HV chung = thang của moo: o1 = 1 - f1/F1_REF, o2 = f2/F2_REF, điểm tham chiếu (1, 1).
-rl/core nay cũng ghi HV với ref (1, 1) (file có trường "hv_ref"). File CŨ không có "hv_ref" dùng ref (1.1, 1.1).
+rl/ppo/nsga2 ghi HV với ref (1, 1) (file có trường "hv_ref"). File CŨ không có "hv_ref" dùng ref (1.1, 1.1).
 Mọi mặt đều chứa nghiệm rỗng o = (1, 0), nên với file cũ
     HV_rl = HV_moo + 0.11 + 0.1 * (1 - min o1)        (min o1 = 1 - max f1 / F1_REF)
 Chỉ khi max f1 = F1_REF (thường ở S) mới có HV_moo = HV_rl - 0.21; ở L/N100 min o1 > 0 nên trừ 0.21 là SAI

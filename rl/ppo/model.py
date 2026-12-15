@@ -4,10 +4,11 @@
     Ngữ cảnh: [mean H, H[cur], H[a], H[b], MLP(glob) + emb(giai đoạn)]           -> c [B, d]
     Khóa    : H[aug] + W_dyn * dyn (đặc trưng động theo từng nút) ; 2 khóa đặc biệt học được (+ emb giai đoạn)
     Actor   : glimpse MHA(c; khóa) -> con trỏ C*tanh(q.k/sqrt(d)) -> log-softmax có mask
-    Critic  : MLP([c, glimpse]) -> V(s)   (dùng chung thân mạng với actor)
-    Adapter : g <- g + W2 relu(W1 [g, phi(lambda)])   (lớp thích nghi theo instance kiểu EAS-Lay, có điều kiện
-              theo lambda; W2 khởi tạo 0 -> mạng nạp từ checkpoint cũ cho đầu ra y hệt. Khi giải bằng NSGA-II,
-              chỉ adapter được tinh chỉnh online - xem rl/ppo/nsga_ctx.py)
+    Critic  : MLP([c, glimpse]) -> V(s, lambda)   (dùng chung thân mạng với actor; với baseline nhóm, critic chỉ để
+              theo dõi và học trên đặc trưng detach -> mất mát giá trị không kéo thân mạng)
+    latent(): ngữ cảnh với lambda bị che -> biểu diễn không phụ thuộc mục tiêu cho mất mát OADM (COLA) khi huấn luyện
+    Adapter : g <- g + W2 relu(FiLM_lambda(W1 g))   (lớp residual có điều kiện theo lambda, huấn luyện cùng toàn
+              mạng; W2 khởi tạo 0 -> mạng nạp từ checkpoint cũ cho đầu ra y hệt)
 """
 
 import math
@@ -20,7 +21,7 @@ from .common import N_AUG, STATIC_DIM
 from .env import DYN, GLOB
 
 NEG = -1e9
-DEVICE = torch.device("cpu")     # đặt bằng set_device() (ppo/train.py --device cuda); solve/nsga_ctx luôn chạy CPU
+DEVICE = torch.device("cpu")     # đặt bằng set_device() (ppo/train.py --device cuda); giải (solve / nsga2) luôn chạy CPU
 
 
 def set_device(name="auto"):
@@ -51,31 +52,46 @@ class PPONet(nn.Module):
         self.value = nn.Sequential(nn.Linear(2 * d, d), nn.ReLU(), nn.Linear(d, 1))
         self.adapter = Adapter(d)
 
-    def adapter_params(self):
-        return list(self.adapter.parameters())
-
-    def reset_adapter(self):
-        self.adapter.reset()
-
     def encode(self, static):
         """static: tensor [A, n, STATIC_DIM] -> H [A, n, d]."""
         return self.enc_norm(self.enc(self.inp(static)))
 
-    def forward(self, H, bt):
+    def _context(self, H, bt, glob):
+        """-> (keys [B, n+2, d], c [B, d])."""
         Ha = H[bt["aug"]]                                                   # [B, n, d]
         B = Ha.shape[0]
         ar = torch.arange(B, device=H.device)
         se = self.stage(bt["stage"])                                        # [B, d]
         keys = torch.cat([Ha + self.dyn(bt["dyn"]), self.spec[None] + se[:, None, :]], 1)   # [B, n+2, d]
         c = self.ctx(torch.cat([Ha.mean(1), Ha[ar, bt["cur"]], Ha[ar, bt["a"]], Ha[ar, bt["b"]],
-                                self.glob(bt["glob"]) + se], -1))
+                                self.glob(glob) + se], -1))
+        return keys, c
+
+    def latent(self, H, bt):
+        """Biểu diễn trạng thái KHÔNG phụ thuộc mục tiêu (lambda bị che) cho OADM của COLA: cùng thân mạng với
+        actor nên mất mát động học tiềm ẩn định hình biểu diễn dùng chung cho mọi sở thích.
+        -> (z [B, d], khóa của các hành động keys [B, n+2, d])."""
+        glob = bt["glob"].clone()
+        glob[:, 10:12] = 0.0
+        keys, z = self._context(H, bt, glob)
+        return z, keys
+
+    def forward(self, H, bt, detach_v=False):
+        """detach_v=True: critic học trên đặc trưng đã cắt gradient -> mất mát giá trị không kéo thân mạng dùng chung
+        (critic không tham gia tính lợi thế khi dùng baseline nhóm)."""
+        keys, c = self._context(H, bt, bt["glob"])
+        logp, cg = self.head(keys, c, bt)
+        v = self.value(cg.detach() if detach_v else cg).squeeze(-1)       # critic không qua adapter
+        return logp, v
+
+    def head(self, keys, c, bt):
+        """Đầu actor (glimpse - adapter - con trỏ) trên khóa / ngữ cảnh -> (log pi [B, n+2], [c, glimpse])."""
         g, _ = self.glimpse(c[:, None, :], keys, keys, key_padding_mask=~bt["mask"], need_weights=False)
         g = g.squeeze(1)
-        v = self.value(torch.cat([c, g], -1)).squeeze(-1)                  # critic không qua adapter
+        cg = torch.cat([c, g], -1)
         g = self.adapter(g, bt["glob"][:, 10:12])
         u = self.C * torch.tanh((self.wq(g)[:, None, :] * self.wk(keys)).sum(-1) / math.sqrt(self.d))
-        logp = torch.log_softmax(u.masked_fill(~bt["mask"], NEG), -1)
-        return logp, v
+        return torch.log_softmax(u.masked_fill(~bt["mask"], NEG), -1), cg
 
     def save(self, path, extra=None):
         from .env import Env

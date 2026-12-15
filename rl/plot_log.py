@@ -81,7 +81,7 @@ def main():
 
     path = Path(a.log)
     if not path.exists():
-        raise SystemExit(f"không thấy {path}. Tạo log bằng: python core/train.py ... 2>&1 | tee outputs/logs/train.log")
+        raise SystemExit(f"không thấy {path}. Tạo log bằng: python ppo/train.py ... 2>&1 | tee outputs/logs/train.log")
     rows = parse(path)
     if len(rows) < 2:
         raise SystemExit(f"{path}: chưa đủ dòng log dạng '[N..] it ../..  G=...' (cần >= 2)")

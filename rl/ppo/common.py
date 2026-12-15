@@ -4,7 +4,7 @@ Chỉ phụ thuộc vào định nghĩa bài toán chung của dự án:
     moo/problem.py  (Problem, State, sortie_metrics)  - luật chơi / mô phỏng
     moo/utils.py    (to_solution, verify_solution, ...) - kiểm tra lời giải độc lập
     data/data.py    (build_core, build_instance)      - bộ sinh instance chính thức
-Không dùng bất cứ thứ gì trong rl/core.
+Phần NSGA-II nằm ở rl/ppo/nsga2.py, operators.py, sol.py.
 """
 
 import importlib.util
@@ -107,6 +107,12 @@ class Instance:
         self.reach[P.reach_info] = True
         self.road = np.array(P.road_ids, dtype=int)
         self.static = self._static()
+        # dùng cho toán tử NSGA-II (rl/ppo/operators.py)
+        self.K, self.end, self.T = P.num_trucks, P.end, P.T
+        self.tG = self.tt
+        self.R, self.cap = list(P.R), list(P.cap)
+        self.info = np.array(P.info_ids, dtype=np.int64)
+        self.reach_info = np.array([P.reachable[i] for i in P.info_ids], dtype=bool)
 
     def _static(self):
         P = self.P
