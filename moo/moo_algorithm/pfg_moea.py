@@ -10,9 +10,7 @@ import os
 from metric import cal_hv_front
 from population import Population
 
-# Các hàm dưới đây được vector hóa bằng numpy nhưng cho kết quả giống hệt bản vòng lặp gốc (cùng giá trị, cùng thứ
-# tự cá thể, cùng lượng số ngẫu nhiên tiêu thụ) -> cùng seed cho ra đúng lời giải như trước, chỉ nhanh hơn.
-
+# # cải thiện độ phức tạp rồi
 
 def _objectives_matrix(indi_list):
     return np.asarray([ind.objectives for ind in indi_list], dtype=float)

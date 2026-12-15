@@ -9,6 +9,8 @@ import numpy as np
 from population import Population, Individual
 from metric import cal_hv_front
 
+# cải thiện độ phức tạp rồi
+
 class NSGAIIPopulation(Population):
     def __init__(self, pop_size):
         super().__init__(pop_size)

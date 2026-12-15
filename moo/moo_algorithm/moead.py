@@ -8,10 +8,7 @@ import os
 import numpy as np
 from population import Population, Individual
 
-# Ghi chú tốc độ: bản cũ cập nhật kho ngoài (external_pop) bằng Individual.dominates trong vòng lặp Python.
-# Kho ngoài không giới hạn và giữ cả các lời giải trùng mục tiêu nên lớn tới hàng nghìn phần tử -> mỗi con
-# lai phải so trội hàng nghìn lần (~85% thời gian chạy). Bản này giữ thêm ma trận mục tiêu của kho ngoài và so
-# trội bằng numpy; natural_selection tính tổng có trọng số cho cả vùng lân cận một lần. Kết quả trùng khớp bản gốc.
+# cải thiện độ phức tạp rồi
 
 def init_weight_vectors_2d(pop_size):
     wvs = []
@@ -58,8 +55,12 @@ class MOEADPopulation(Population):
 
     def reproduction(self, problem, crossover_operator, mutation_operator, mutation_rate):
         offspring = []
+        perm = np.random.permutation
         for i in range(self.pop_size):
-            parent1, parent2 = np.random.choice(self.neighborhoods[i], 2, replace=False)
+            # = np.random.choice(nb, 2, replace=False) (bên trong nó dùng permutation(len)[:2]): cùng chuỗi số
+            # ngẫu nhiên, bỏ phần kiểm tra / dựng mảng của choice
+            nb = self.neighborhoods[i]
+            parent1, parent2 = nb[perm(len(nb))[:2]]
             off1, off2 = crossover_operator(problem, self.indivs[parent1], self.indivs[parent2])
             if np.random.rand() < mutation_rate:
                 off1 = mutation_operator(problem, off1)
@@ -88,8 +89,6 @@ class MOEADPopulation(Population):
             P[replace] = o
 
     def update_external(self, indivs: list):
-        """Như bản gốc: con mới trội phần tử nào thì xóa các phần tử đó và thêm con; nếu không trội ai và
-        không bị ai trội thì thêm vào cuối. Thứ tự external_pop giữ nguyên."""
         E = self._ext_F
         if E is None or len(E) != len(self.external_pop):
             E = (np.asarray([ind.objectives for ind in self.external_pop], dtype=float)
@@ -103,7 +102,7 @@ class MOEADPopulation(Population):
                 keep = np.flatnonzero(~dom)
                 self.external_pop = [self.external_pop[k] for k in keep]
                 E = E[keep]
-            elif ((E <= o).all(axis=1) & (E < o).any(axis=1)).any():  # bị trội -> bỏ
+            elif (E <= o).all(axis=1).any():  # bị trội hoặc trùng mục tiêu -> bỏ
                 continue
             self.external_pop.append(indi)
             E = np.vstack([E, o])

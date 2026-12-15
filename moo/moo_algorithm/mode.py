@@ -9,11 +9,7 @@ import random
 import numpy as np
 from population import Population, Individual
 
-# Ghi chú tốc độ: bản cũ sắp xếp không trội bằng vòng lặp Python O(N^2) gọi Individual.dominates (~80k lần
-# mỗi thế hệ), crowding distance bằng vòng lặp Python, np.random.choice trên list đối tượng (numpy phải dựng
-# mảng object mỗi lần gọi) và import pymoo (metric) không dùng. Bản này vector hóa bằng numpy; thứ tự cá thể
-# trong các front và chuỗi số ngẫu nhiên giữ nguyên nên kết quả trùng khớp bản gốc.
-
+# cải thiện độ phức tạp rồi
 
 class MODEPopulation(Population):
     def __init__(self, pop_size):

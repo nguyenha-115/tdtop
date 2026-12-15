@@ -7,22 +7,27 @@ import os
 import sys
 from copy import deepcopy
 from functools import lru_cache
+from math import comb
 from population import Population, Individual
 import random
 import numpy as np
 
-# Ghi chú tốc độ: bản cũ (1) sắp xếp không trội bằng vòng lặp Python O(N^2) gọi Individual.dominates,
-# (2) gắn `dominated_solutions` / `reference_point` (kèm danh sách `associations`) lên cá thể -> mọi
-# deepcopy(parent) trong gen_offspring sao chép cả đồ thị quần thể (và các cá thể đã bị loại ở thế hệ trước),
-# (3) tính khoảng cách vuông góc từng cặp (cá thể, điểm tham chiếu) bằng numpy trên list nhỏ,
-# (4) import pymoo (metric) không dùng tới. Bản này vector hóa và chỉ lưu chỉ số/số thực lên cá thể;
-# phép chọn lọc (kể cả thứ tự front, thứ tự gọi random) giữ nguyên như bản gốc.
+# cải thiện độ phức tạp rồi
+
+def num_divisions(num_objs, pop_size):
+    """Số khoảng chia H lớn nhất sao cho số điểm Das-Dennis C(H + m - 1, m - 1) <= pop_size
+    (2 mục tiêu, pop_size = 100 -> H = 99, 100 điểm tham chiếu)."""
+    H = 1
+    while comb(H + 1 + num_objs - 1, num_objs - 1) <= pop_size:
+        H += 1
+    return H
 
 
 @lru_cache(maxsize=None)
-def _reference_points(num_objs, num_divisions_per_obj=4):
-    """Điểm tham chiếu Das-Dennis, cùng thứ tự với bản đệ quy gốc. Trả về mảng (r, m) (chỉ đọc)."""
-    total = num_objs * num_divisions_per_obj
+def _reference_points(num_objs, divisions):
+    """Điểm tham chiếu Das-Dennis trên simplex với `divisions` khoảng chia: đủ C(H + m - 1, m - 1) điểm,
+    kể cả các đỉnh (bản gốc dùng range(left) nên thiếu đỉnh cuối). Trả về mảng (r, m) (chỉ đọc)."""
+    total = divisions
     out = []
 
     def rec(work, left, depth):
@@ -30,7 +35,7 @@ def _reference_points(num_objs, num_divisions_per_obj=4):
             work[depth] = left / total
             out.append(list(work))
             return
-        for i in range(left):
+        for i in range(left + 1):
             work[depth] = i / total
             rec(work, left - i, depth + 1)
 
@@ -40,8 +45,9 @@ def _reference_points(num_objs, num_divisions_per_obj=4):
     return arr
 
 
-def generate_reference_points(num_objs, num_divisions_per_obj=4):
-    return [list(r) for r in _reference_points(num_objs, num_divisions_per_obj)]
+def generate_reference_points(num_objs, pop_size):
+    """Điểm tham chiếu với số điểm xấp xỉ (không vượt) pop_size."""
+    return [list(r) for r in _reference_points(num_objs, num_divisions(num_objs, pop_size))]
 
 
 def _hyperplane_intercepts(F):
@@ -56,7 +62,7 @@ def _hyperplane_intercepts(F):
     return 1 / np.linalg.solve(E, np.ones(m))
 
 
-def niching_select(individuals, k):
+def niching_select(individuals, k, pop_size):
     if len(individuals) == k:
         return individuals
     n = len(individuals)
@@ -71,7 +77,8 @@ def niching_select(individuals, k):
         ind.normalized_values = v
 
     # liên kết: khoảng cách từ điểm tham chiếu tới đường thẳng qua gốc theo hướng vector mục tiêu (như bản gốc)
-    R = _reference_points(F.shape[1])  # (r, m)
+    m_obj = F.shape[1]
+    R = _reference_points(m_obj, num_divisions(m_obj, pop_size))  # (r, m), r ~ pop_size
     with np.errstate(divide="ignore", invalid="ignore"):
         kk = (F @ R.T) / (F * F).sum(axis=1)[:, None]  # (n, r)
         diff = kk[:, :, None] * F[:, None, :] - R[None, :, :]
@@ -129,7 +136,7 @@ def sel_nsga_iii(individuals, k):
     if limit > 0:
         for f in range(limit):
             selection += fronts[f]
-    selection += niching_select(fronts[limit], k - len(selection))
+    selection += niching_select(fronts[limit], k - len(selection), k)   # k = pop_size
     return selection
 
 
