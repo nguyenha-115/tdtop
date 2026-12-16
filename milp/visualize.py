@@ -22,8 +22,10 @@ parser.add_argument(
 parser.add_argument(
     "--algo",
     type=str,
-    default="f1",
-    help="Thư mục kết quả trong result_root (ortool.py ghi vào 'f1'). Default: f1",
+    # default="f1",
+    default="f2",
+    help="Thư mục kết quả trong result_root (ortool.py ghi vào 'f2'). Default: f2",
+    # help="Thư mục kết quả trong result_root (ortool.py ghi vào 'f1'). Default: f1",
 )
 parser.add_argument("--data_root", type=str, default="../data/data", help="Thư mục gốc data (instance JSON)")
 parser.add_argument("--result_root", type=str, default="./result", help="Thư mục gốc kết quả")

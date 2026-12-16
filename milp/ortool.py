@@ -51,7 +51,7 @@ else:
 
 def run(filename, subfolder):
     data_path = os.path.join(DATA_ROOT, subfolder, filename)
-    output_dir = os.path.join(RESULT_ROOT, "f1", subfolder)
+    output_dir = os.path.join(RESULT_ROOT, "f2", subfolder)
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, filename)
 
@@ -182,10 +182,10 @@ def run(filename, subfolder):
         return solver.Sum([x[i, j, q] for i in V2])
 
     # Hàm mục tiêu
-    f1_expr = solver.Sum([p[i] * z[i, q] for i in V2 for q in Q])                 # (36)
-    # f2_expr = solver.Sum([E[q] for q in Q])                                      # (37)
-    solver.Maximize(f1_expr)
-    # solver.Minimize(f2_expr)
+    # f1_expr = solver.Sum([p[i] * z[i, q] for i in V2 for q in Q])                 # (36)
+    f2_expr = solver.Sum([E[q] for q in Q])                                      # (37)
+    # solver.Maximize(f1_expr)
+    solver.Minimize(f2_expr)
     # Lộ trình xe tải
     for k in K:  # (38)
         solver.Add(w0[k] == solver.Sum([y[k, id_start, j] for j in out_T[id_start]]))
@@ -463,8 +463,8 @@ def run(filename, subfolder):
         result_data = {
             "status": status_str,
             "objective": solver.Objective().Value(),
-            "f1_total_value": f1_expr.solution_value(),
-            # "f2_total_energy_wh": f2_expr.solution_value(),
+            # "f1_total_value": f1_expr.solution_value(),
+            "f2_total_energy_wh": f2_expr.solution_value(),
             "time_sec": running_time,
             "summary": summary,
             "routes": routes,
@@ -473,8 +473,8 @@ def run(filename, subfolder):
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(result_data, f, indent=2, ensure_ascii=False)
 
-        print(f"f1 (giá trị thu được) = {result_data['f1_total_value']:.2f}")
-        # print(f"f2 (năng lượng, Wh)   = {result_data['f2_total_energy_wh']:.4f}")
+        # print(f"f1 (giá trị thu được) = {result_data['f1_total_value']:.2f}")
+        print(f"f2 (năng lượng, Wh)   = {result_data['f2_total_energy_wh']:.4f}")
         print(f"Trạng thái: {status_str}, thời gian giải: {running_time:.1f}s")
         print(f"✔ Kết quả đã lưu: {output_path}")
     else:

@@ -37,13 +37,47 @@ import numpy as np  # noqa: E402
 from config import DATA_ROOT, EPS, MOO_ROOT, RESULT_ROOT  # noqa: E402
 
 IMG_ROOT = MOO_ROOT / "img"
-ALGO_COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b",
-               "#e377c2", "#17becf", "#bcbd22", "#7f7f7f", "#393b79"]
 PLOTS = ["pareto", "hv"]
 X_AXES = {"gen": ("Thế hệ (generation)", None),
           "evals": ("Số lần đánh giá (evaluations)", "evaluations"),
           "time": ("Thời gian (s)", "time")}
-MARKERS = {"knee": ("red", "Knee"), "max_f1": ("darkgreen", "max f1"), "min_f2": ("purple", "min f2")}
+
+# ----------------------------------------------------------------- style (cùng bảng màu với compare.py)
+COLORS = ["#FF1F5B", "#009ADE", "#00CD6C", "#FFC61E", "#AF58BA", "#F28522",
+          "#00B8B8", "#E5007E", "#7A5CFF", "#A0B700", "#6E4B3A"]
+ALGO_COLOR = {"nsga2": "#FF1F5B", "moead": "#009ADE", "mode": "#00CD6C", "nsga3": "#F28522",
+              "mopso": "#AF58BA", "pfgmoea": "#00B8B8"}
+INK, MUTED = "#222233", "#8A8A9A"
+# nghiệm tiêu biểu: (màu, nhãn, marker)
+MARKERS = {"knee": ("#E5007E", "Knee", "*"), "max_f1": ("#00A65A", "max f1", "D"),
+           "min_f2": ("#7A5CFF", "min f2", "s")}
+PARETO_MARKERS = ["o", "s", "^", "D", "v", "P", "X", "h"]   # marker mặt Pareto khi so sánh nhiều thuật toán
+plt.rcParams.update({
+    "figure.facecolor": "white", "axes.facecolor": "#FAFAFC", "axes.edgecolor": "#BBBBC8",
+    "axes.spines.top": False, "axes.spines.right": False, "axes.titleweight": "bold",
+    "axes.titlesize": 12.5, "axes.titlepad": 10, "axes.labelsize": 10.5, "axes.labelcolor": INK,
+    "xtick.color": "#555566", "ytick.color": "#555566",
+    "grid.color": "#D9D9E3", "grid.linestyle": "--", "grid.linewidth": 0.7,
+    "legend.frameon": True, "legend.framealpha": 0.93, "legend.edgecolor": "#DDDDDD", "legend.fontsize": 8.5,
+})
+
+
+def algo_colors(algos):
+    """{algo: màu} cố định cho từng thuật toán (cùng màu ở mọi hình)."""
+    spare = [c for c in COLORS if c not in ALGO_COLOR.values()] or COLORS
+    out, k = {}, 0
+    for a in algos:
+        if a.lower() in ALGO_COLOR:
+            out[a] = ALGO_COLOR[a.lower()]
+        else:
+            out[a] = spare[k % len(spare)]
+            k += 1
+    return out
+
+
+def subtitle(ax, text):
+    """Dòng chú thích nhỏ ngay dưới tiêu đề."""
+    ax.text(0.5, 1.005, text, transform=ax.transAxes, ha="center", va="bottom", fontsize=8.5, color=MUTED)
 
 
 def parse_args(argv=None):
@@ -177,42 +211,66 @@ def pick_solutions(front, wanted):
 def plot_pareto(args, results, sum_p, filename, subfolder, algo_dir):
     name = Path(filename).stem
     single = len(results) == 1
-    fig, ax = plt.subplots(figsize=(9.5, 6))
+    colors = algo_colors(results)
+    fig, ax = plt.subplots(figsize=(10, 6.2))
 
-    f1_ref = None
-    for ci, (algo, res) in enumerate(results.items()):
+    f1_ref, fronts = None, {}
+    for algo, res in results.items():
         f1_ref = f1_ref or (res.get("hv_reference") or {}).get("f1_norm")
         front = front_of(res, args.drop_empty)
-        if not front:
-            continue
-        pts = xy(front)
-        c = ALGO_COLORS[ci % len(ALGO_COLORS)]
-        ax.plot(pts[:, 0], pts[:, 1], "-", color=c, lw=1.2, alpha=0.6, drawstyle="steps-post")
-        ax.scatter(pts[:, 0], pts[:, 1], s=30, color=c, edgecolors="k", linewidths=0.5, zorder=3,
-                   label=f"{algo.upper()}: {len(front)} nghiệm, HV={res.get('hypervolume', 0):.4f}, "
-                         f"{res.get('evaluations', 0)} eval, t={res.get('time', 0):.1f}s")
-        if single:
-            for lab, i in pick_solutions(front, args.solution):
-                col, txt = MARKERS.get(lab, ("orange", lab))
-                e = front[i]
-                ax.scatter([e["f2_total_energy_wh"]], [e["f1_total_value"]], s=190, facecolors="none",
-                           edgecolors=col, linewidths=1.8, zorder=4)
-                ax.annotate(f"{txt}\n({e['f2_total_energy_wh']:.1f} Wh, {e['f1_total_value']:.0f})",
-                            (e["f2_total_energy_wh"], e["f1_total_value"]), textcoords="offset points",
-                            xytext=(10, -22), fontsize=8, color=col)
+        if front:
+            fronts[algo] = front
+    x_hi = max((xy(f)[:, 0].max() for f in fronts.values()), default=1.0)
 
-    x0 = ax.get_xlim()[0]
+    y_hi = max([xy(f)[:, 1].max() for f in fronts.values()] + [sum_p or 0, f1_ref or 0, 1])
+    n = len(fronts)
+    for k_algo, (algo, front) in enumerate(fronts.items()):
+        res, c, pts = results[algo], colors[algo], xy(front)
+        # bậc thang của mặt Pareto (vùng trội) kéo dài tới mép phải
+        sx, sy = np.append(pts[:, 0], x_hi * 1.04), np.append(pts[:, 1], pts[-1, 1])
+        if single:
+            ax.fill_between(sx, sy, 0, step="post", color=c, alpha=0.10, lw=0)
+        ax.step(sx, sy, where="post", color=c, lw=2 if single else 1.6, alpha=0.85, zorder=2 + k_algo / n)
+        # nhiều thuật toán: marker khác nhau, vẽ trước to hơn để điểm trùng nhau vẫn thấy
+        mk = "o" if single else PARETO_MARKERS[k_algo % len(PARETO_MARKERS)]
+        size = 46 if single else 110 - 70 * k_algo / max(n - 1, 1)
+        ax.scatter(pts[:, 0], pts[:, 1], s=size, marker=mk, color=c, edgecolors="white", linewidths=1.1,
+                   zorder=3 + k_algo / n,
+                   label=f"{algo.upper()}:  {len(front)} nghiệm · HV = {res.get('hypervolume', 0):.4f} · "
+                         f"{res.get('evaluations', 0)} eval · {res.get('time', 0):.1f}s")
+        if single:
+            for k, (lab, i) in enumerate(pick_solutions(front, args.solution)):
+                col, txt, mk = MARKERS.get(lab, ("#F28522", lab, "o"))
+                e = front[i]
+                px, py = e["f2_total_energy_wh"], e["f1_total_value"]
+                ax.scatter([px], [py], s=260 if mk == "*" else 120, marker=mk, color=col, edgecolors="white",
+                           linewidths=1.3, zorder=5)
+                right = px < 0.6 * x_hi           # nhãn bên phải điểm nếu điểm nằm bên trái hình
+                up = py < 0.45 * y_hi             # nhãn phía trên điểm nếu điểm nằm thấp
+                ax.annotate(f"{txt}\n{px:.1f} Wh · f1 = {py:.0f}", (px, py), textcoords="offset points",
+                            xytext=(22 if right else -22, (24 if up else -36) + (12 if up else -12) * k),
+                            ha="left" if right else "right", va="bottom" if up else "top",
+                            fontsize=8.5, color=col, fontweight="bold", zorder=6,
+                            bbox=dict(boxstyle="round,pad=0.35", fc="white", ec=col, lw=1, alpha=0.95),
+                            arrowprops=dict(arrowstyle="-", color=col, lw=1))
+
+    def ref_line(y, label, ls):
+        ax.axhline(y, color=MUTED, ls=ls, lw=1, zorder=1)
+        ax.annotate(label, (0, y), xycoords=("axes fraction", "data"), xytext=(4, 3), textcoords="offset points",
+                    fontsize=8.5, color=MUTED, va="bottom")
+
     if sum_p is not None:
-        ax.axhline(sum_p, color="gray", ls=":", lw=1)
-        ax.text(x0, sum_p, f" Σp = {sum_p}", va="bottom", fontsize=8, color="gray")
+        ref_line(sum_p, f"Σp = {sum_p}", ":")
     if f1_ref is not None and (sum_p is None or f1_ref < sum_p - 1e-9):   # có nút UAV không với tới được
-        ax.axhline(f1_ref, color="gray", ls="--", lw=0.8)
-        ax.text(x0, f1_ref, f" Σp với tới được = {f1_ref:.0f}", va="bottom", fontsize=8, color="gray")
+        ref_line(f1_ref, f"Σp với tới được = {f1_ref:.0f}", "--")
+    ax.set_xlim(left=min(0, ax.get_xlim()[0]), right=x_hi * 1.04)
+    ax.set_ylim(0, y_hi * 1.06)
     ax.set_xlabel("f2 - Tổng năng lượng UAV (Wh)  ↓")
     ax.set_ylabel("f1 - Tổng giá trị thông tin  ↑")
-    ax.set_title(f"Mặt Pareto - {name}")
-    ax.grid(alpha=0.3)
-    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title(f"Mặt Pareto - {name}", pad=20)
+    subtitle(ax, subfolder + ("" if single else f" · so sánh {len(fronts)} thuật toán"))
+    ax.grid(True)
+    ax.legend(loc="lower right")
     fig.tight_layout()
     save(fig, out_path(args, algo_dir, subfolder, name, "pareto"), args.dpi)
 
@@ -237,43 +295,52 @@ def plot_hv(args, results, filename, subfolder, algo_dir):
     name = Path(filename).stem
     xlabel = X_AXES[args.x][0]
     single = len(results) == 1
-    if single:
-        fig, ax = plt.subplots(figsize=(9.5, 5))
-        ax2 = ax.twinx()
+    colors = algo_colors(results)
+    if single:   # trên: HV, dưới: kích thước mặt Pareto (chung trục x)
+        fig, (ax, ax2) = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True,
+                                      gridspec_kw={"height_ratios": [3, 1.15], "hspace": 0.08})
     else:
-        fig, (ax, ax2) = plt.subplots(1, 2, figsize=(15, 5))
+        fig, (ax, ax2) = plt.subplots(1, 2, figsize=(15.5, 5.2), gridspec_kw={"width_ratios": [1.5, 1]})
 
-    title = f"Hội tụ hypervolume - {name}"
-    for ci, (algo, res) in enumerate(results.items()):
+    sub = subfolder
+    for algo, res in results.items():
         s = history_series(res, args.x)
         if s is None:
             continue
         x, hv, fs = s
-        c = ALGO_COLORS[ci % len(ALGO_COLORS)]
-        ax.plot(x, hv, color=c, lw=2, label=f"{algo.upper()} HV (cuối = {hv[-1]:.5f})")
+        c = colors[algo]
         if single:
-            ax2.plot(x, fs, color="gray", lw=1, alpha=0.6, label="Kích thước mặt Pareto")
+            ax2.fill_between(x, fs, 0, step="post", color="#7A5CFF", alpha=0.15, lw=0)
+            ax2.step(x, fs, where="post", color="#7A5CFF", lw=1.6,
+                     label=f"Kích thước mặt Pareto (cuối = {int(fs[-1])})")
+            ax.fill_between(x, hv, hv.min(), color=c, alpha=0.12, lw=0)
             if res.get("stop_reason"):
-                title += f"\n(dừng: {res['stop_reason']})"
+                sub += f" · dừng: {res['stop_reason']}"
         else:
-            ax2.plot(x, fs, color=c, lw=1.5, label=f"{algo.upper()} (cuối = {int(fs[-1])})")
+            ax2.step(x, fs, where="post", color=c, lw=1.8, label=f"{algo.upper()} (cuối = {int(fs[-1])})")
+        ax.plot(x, hv, color=c, lw=2.5, label=f"{algo.upper()} HV (cuối = {hv[-1]:.5f})")
+        ax.scatter([x[-1]], [hv[-1]], s=55, color=c, edgecolors="white", linewidths=1.3, zorder=5)
 
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel("Hypervolume (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF; ref (1, 1))")
-    ax.set_title(title)
-    ax.grid(alpha=0.3)
-    ax2.set_ylabel("Số nghiệm trên mặt Pareto")
+    ax.set_ylabel("Hypervolume (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF)")
+    ax.set_title(f"Hội tụ hypervolume - {name}", pad=20)
+    subtitle(ax, sub)
+    ax.grid(True)
+    ax.legend(loc="lower right")
+    ax2.set_ylabel("Số nghiệm\nmặt Pareto" if single else "Số nghiệm trên mặt Pareto")
+    ax2.set_ylim(bottom=0)
+    ax2.set_xlabel(xlabel)
+    ax2.grid(True)
     if single:
-        h1, l1 = ax.get_legend_handles_labels()
-        h2, l2 = ax2.get_legend_handles_labels()
-        ax.legend(h1 + h2, l1 + l2, loc="lower right", fontsize=9)
+        ax.set_xlabel("")
+        ax2.set_ylim(top=ax2.get_ylim()[1] * 1.15)
+        ax2.legend(loc="lower right")
     else:
-        ax2.set_xlabel(xlabel)
-        ax2.set_title(f"Kích thước mặt Pareto - {name}")
-        ax2.grid(alpha=0.3)
-        ax.legend(loc="lower right", fontsize=9)
-        ax2.legend(loc="lower right", fontsize=9)
-    fig.tight_layout()
+        ax.set_xlabel(xlabel)
+        ax2.set_title(f"Kích thước mặt Pareto - {name}", pad=20)
+        subtitle(ax2, subfolder)
+        ax2.legend(loc="lower right")
+    if not single:
+        fig.tight_layout()
     save(fig, out_path(args, algo_dir, subfolder, name, "hv" if args.x == "gen" else f"hv_{args.x}"), args.dpi)
 
 

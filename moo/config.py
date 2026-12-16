@@ -17,7 +17,6 @@ import math
 import sys
 from pathlib import Path
 
-# ----------------------------------------------------------------- đường dẫn
 MOO_ROOT = Path(__file__).resolve().parent
 ALGO_ROOT = MOO_ROOT / "moo_algorithm"
 DATA_ROOT = MOO_ROOT.parent / "data" / "data"
