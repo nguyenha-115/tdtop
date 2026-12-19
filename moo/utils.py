@@ -377,7 +377,8 @@ def run_algorithm(algo: str, problem: Problem, params: Dict, processes=1, time_l
     if kind == "ga":
         call = head + (xo, mu, params["crossover_rate"], params["mutation_rate"], fit)
     elif kind == "moead":
-        call = head + (int(params["neighbor_size"]), _w2d(pop_size), xo, mu, fit)
+        call = head + (int(params["neighbor_size"]), _w2d(pop_size), xo, mu, fit,
+                       params.get("mutation_rate", 0.3))
     elif kind == "de":
         call = head + (params["F"], params["CR"], fit)
     elif kind == "pso":
@@ -450,7 +451,7 @@ def front_to_list(P: Problem, archive: ParetoArchive):
             "objectives_normalized": list(objs),
             "violation_h": sol.violation,
             "verify_errors": errs,
-            "chromosome": [round(float(v), 6) for v in x],
+            "chromosome": [float(v) for v in x],  # không làm tròn: giải mã lại phải ra đúng nghiệm
             "solution": solution_to_dict(P, sol, f),
         })
     return out, all_errs

@@ -38,8 +38,8 @@ SUBS = ["S/N10", "S/N20", "S/N30", "L/N100"]
 RL_TO_MOO = 1.1 * 1.1 - 1.0
 RL_NAMES = {"pure": "NSGA-II thuần (rl)", "trained": "POMO cũ", "pomo_samedata": "POMO train lại",
             "ppo_weighted": "PPO weighted", "ppo_o5_offline": "PPO offline O1-O5",
-            "ppo_nsga2": "PPO+NSGA-II online (O1-O6)",
-            "ppo_nsga2_offline": "PPO+NSGA-II offline (O1-O6)"}
+            "ppo_nsga2": "PPO+NSGA-II online (O1-O5)",
+            "ppo_nsga2_offline": "PPO+NSGA-II offline (O1-O5)"}
 RL_SKIP = {"trained", "pomo_samedata"}   # cấu hình POMO: không vẽ (trừ khi chỉ định qua --rl)
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b",
           "#e377c2", "#17becf", "#bcbd22", "#7f7f7f", "#393b79", "#637939"]

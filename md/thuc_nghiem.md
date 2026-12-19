@@ -1,13 +1,13 @@
 # Kịch bản thực nghiệm: TD-TOP đa mục tiêu (max f1, min f2)
 
-Cập nhật 16/12/2026. Kết quả đã có được trình bày ở [readrl.md](readrl.md) mục 6. Tài liệu này mô tả những gì cần chạy, vì sao cần và chạy thế nào.
+Cập nhật 20/12/2026. Kết quả đã có được trình bày ở [readrl.md](readrl.md) mục 6. Tài liệu này mô tả những gì cần chạy, vì sao cần và chạy thế nào.
 
 ## 1. Câu hỏi nghiên cứu
 
 | Câu hỏi | Kịch bản | Ưu tiên |
 |---|---|---|
 | Q1. Phương pháp đề xuất có cho mặt Pareto tốt hơn các MOEA, ổn định qua nhiều seed không? | E1 | 1 |
-| Q2. Mạng PPO đã học đóng góp bao nhiêu, so với các toán tử và O6? | E2 | 1 |
+| Q2. Mạng PPO đã học đóng góp bao nhiêu, so với các toán tử? | E2 | 1 |
 | Q3. Khi các MOEA có cùng thời gian chạy, ưu thế có còn không? | E3 | 1 |
 | Q4. Mặt Pareto thu được cách mặt Pareto chính xác bao xa? | E4 | 2 |
 | Q5. Phương pháp có mở rộng được tới n = 300–1000 không? | E5 | 2 |
@@ -22,21 +22,23 @@ Nếu thiếu thời gian, chỉ cần **E1–E3** là đủ cho các kết lu�
 
 | Kết quả | Phạm vi | Vị trí |
 |---|---|---|
-| Đề xuất O1–O6 | 75 instance (S/N10–N30, L/N100, L/N200), seed 42 | `rl/outputs/compare/ppoA2_lns` |
 | Đề xuất O1–O5 | như trên | `rl/outputs/compare/ppoA2_o15` |
 | Không học (O3, O4) | như trên | `rl/outputs/compare/rl_rand` |
 | 6 MOEA | như trên; NSGA-II, NSGA-III, PFG-MOEA có thêm L/N300 | `moo/result` |
 | NSGA-II, PFG-MOEA, 5 seed (42–46) | 75 instance; **chỉ còn log**, có mặt Pareto cuối và HV cuối, không có lịch sử HV | `rl/outputs/compare/logs_moo_seeds` |
 | MILP (max f1) | 45 instance cỡ S, đều tối ưu | `milp/result/f1` |
+| Đề xuất O1–O5 (khởi tạo kiểu moo, `--no-init-net`) và 6 MOEA, **5 seed (42–46)**, 30 instance | L/N100, L/N200 | `rl/outputs/seeds5` (`rl/exp_seeds5.py`; bảng và hình: `rl/compare_o15.py --seeds-dir rl/outputs/seeds5`) |
+| Mạng ngẫu nhiên O1–O5 (`rand_o15`), seed 42 | 75 instance | `rl/outputs/compare/rand_o15` (`rl/exp_e2.py`) |
 | Checkpoint PPO | vòng 450, val_HV 0,746 | `rl/outputs/ppo/checkpoints/best.pt` |
 | Dữ liệu độ nhạy | R = 2–6 (45 file), pin 1900–5100 mAh (36 file), cỡ L/N300 | `data/sens_R`, `data/sens_B` |
 
-Checkpoint hiện tại tái lập đúng mặt Pareto đã lưu của `ppoA2_lns` (đã thử trên `S042_N10_R_R3`). Vì vậy các kết quả seed 42 được **dùng lại**, không cần chạy lại.
+Checkpoint hiện tại tái lập đúng mặt Pareto đã lưu của `ppoA2_o15` (đã thử trên `S042_N10_R_R3`). Vì vậy các kết quả seed 42 được **dùng lại**, không cần chạy lại.
 
 **Còn thiếu**
 
-- Phương pháp đề xuất mới có một seed.
-- Chưa có cấu hình O1–O6 với mạng ngẫu nhiên, nên chưa tách được đóng góp của mạng.
+- E1 trên S/N10, S/N20, S/N30 vẫn chỉ có một seed cho phương pháp đề xuất (L/N100 và L/N200 đã đủ 5 seed ở `seeds5`).
+- `rand_o15` mới có seed 42; chạy seed 43–46 bằng `python rl/exp_e2.py --seeds 43 44 45 46`.
+- Cần kiểm tra `seeds5` (khởi tạo `--no-init-net`) có cùng cấu hình với `ppoA2_o15` (khởi tạo bằng mạng, O1) không trước khi gộp hai nguồn vào một bảng; nếu khác thì ghi rõ là hai biến thể.
 - Chưa có lần chạy nào cho MOEA chạy bằng thời gian của phương pháp đề xuất.
 - Chưa có mặt Pareto chính xác. MILP mới tối ưu f1.
 - Phương pháp đề xuất chưa chạy ở L/N300 trở lên và trên dữ liệu độ nhạy.
@@ -47,15 +49,13 @@ Checkpoint hiện tại tái lập đúng mặt Pareto đã lưu của `ppoA2_ln
 
 | Ký hiệu | Cấu hình |
 |---|---|
-| **Đề xuất (O1–O6)** | `--ops O1 O2 O3 O4 O5 --lns 40 --lns-iters 30 --lns-route 0.1 --lns-extreme 0.2` |
-| Đề xuất (O1–O5) | như trên, không có `--lns` |
-| Mạng ngẫu nhiên (O1–O6) | như Đề xuất (O1–O6), thêm `--ckpt none` |
+| **Đề xuất (O1–O5)** | `--ops O1 O2 O3 O4 O5` |
+| Mạng ngẫu nhiên (O1–O5) | như Đề xuất, thêm `--ckpt none` |
 | Không học | `--ckpt none --ops O3 O4` |
 | PFG-MOEA, NSGA-II, NSGA-III, MODE, MOEA/D, MOPSO | tham số mặc định trong `moo/config.py` |
 
 Mọi phương pháp dùng quần thể 100 và 100 thế hệ, trừ khi kịch bản giới hạn theo thời gian.
 
-> **O6 tắt theo mặc định.** `rl/config.yaml` không có tham số `lns`, nên nếu không truyền `--lns 40` thì lần chạy là O1–O5. Các cờ `--ga-mode`, `--ga-n` và lựa chọn `--ops O6` trong bản kịch bản cũ không còn trong code.
 
 ### 3.2 Dữ liệu
 
@@ -90,7 +90,7 @@ Mọi phương pháp trong một bảng thời gian phải chạy trên **cùng 
 
 | Mã | Việc cần làm | Cần cho |
 |---|---|---|
-| P1 | Thêm `--time-limit`, `--time-from`, `--max-gen`, `--tag` vào `rl/exp_moo_seeds.py`. `--time-from` lấy thời gian của từng instance từ một cấu hình trong `rl/outputs/compare`; `--tag` tách thư mục kết quả để không bị bỏ qua vì file đã tồn tại. | E3, E5 |
+| P1 | `exp_ppo_nsga2.py` đã có `--time-from`. Còn thiếu ở `rl/exp_moo_seeds.py`: `--time-limit`, `--time-from`, `--max-gen`, `--tag`. `--time-from` lấy thời gian của từng instance từ một cấu hình trong `rl/outputs/compare`; `--tag` tách thư mục kết quả để không bị bỏ qua vì file đã tồn tại. | E3, E5 |
 | P2 | Viết script trích mặt Pareto từ `logs_moo_seeds` sang định dạng moo. Đã kiểm tra ở seed 42: cả 150 log đều in đủ điểm. | E1 |
 | P3 | Viết script tổng hợp nhiều seed: HV trung bình ± std, hạng, thắng/thua/hòa, Wilcoxon–Holm, tách theo phân bố. | mọi kịch bản |
 | P4 | Thêm `--data-root` vào hai script chạy hàng loạt. | E6 |
@@ -105,16 +105,17 @@ Mọi phương pháp trong một bảng thời gian phải chạy trên **cùng 
 **Mục đích.** Khẳng định kết quả chính (hiện mới có một seed) và đo độ ổn định của phương pháp đề xuất.
 
 - **Dữ liệu**: 75 instance của bộ test chính.
-- **Phương pháp**: Đề xuất (O1–O6) và sáu MOEA, 100 thế hệ, 5 seed.
-- **Cần chạy thêm**: Đề xuất, seed 43–46; NSGA-III, MODE, MOEA/D, MOPSO, seed 43–46. NSGA-II và PFG-MOEA lấy từ log (P2).
+- **Phương pháp**: Đề xuất (O1–O5) và sáu MOEA, 100 thế hệ, 5 seed.
+- **Cần chạy thêm**: chỉ ở S/N10, S/N20, S/N30: Đề xuất, seed 43–46; NSGA-III, MODE, MOEA/D, MOPSO, seed 43–46; NSGA-II và PFG-MOEA lấy từ log (P2). L/N100 và L/N200 đã đủ trong `rl/outputs/seeds5`, chỉ cần tổng hợp (P3).
 
 ```bash
 # từ thư mục gốc
 for s in 43 44 45 46; do
-  python rl/exp_ppo_nsga2.py --new ppoA2_lns=rl/outputs/ppo/checkpoints/best.pt --cfg ppoA2_lns \
-    --nsga2-args="--lns 40 --lns-iters 30 --lns-route 0.1 --lns-extreme 0.2" --seed $s --workers 4
+  python rl/exp_ppo_nsga2.py --new ppoA2_o15=rl/outputs/ppo/checkpoints/best.pt --cfg ppoA2_o15 \
+    --subfolders S/N10 S/N20 S/N30 --seed $s --workers 4
 done
-python rl/exp_moo_seeds.py --algo nsga3 mode moead mopso --seeds 43 44 45 46 --workers 4
+python rl/exp_moo_seeds.py --algo nsga3 mode moead mopso --seeds 43 44 45 46 \
+  --subfolders S/N10 S/N20 S/N30 --workers 4
 ```
 
 - **Báo cáo**: bảng HV (trung bình ± std) theo cỡ và theo phân bố; bảng thắng/thua/hòa và p sau Holm; hình hội tụ HV theo thế hệ (seed 42); mặt Pareto trên ba instance đại diện.
@@ -122,29 +123,24 @@ python rl/exp_moo_seeds.py --algo nsga3 mode moead mopso --seeds 43 44 45 46 --w
 
 ### E2. Đóng góp của từng thành phần
 
-**Mục đích.** Trả lời phần cải thiện đến từ mạng đã học, từ khung toán tử hay từ O6. Cấu hình "Không học" hiện có thiếu cả O1, O2 và O5, nên không trả lời được câu này.
+**Mục đích.** Trả lời phần cải thiện đến từ mạng đã học hay từ khung toán tử. Cấu hình "Không học" hiện có thiếu cả O1, O2 và O5, nên không trả lời được câu này.
 
-**E2a. Mạng × O6** (75 instance, 5 seed)
+**E2a. Mạng đã học × mạng ngẫu nhiên** (75 instance, 5 seed)
 
 | | Mạng đã học | Mạng ngẫu nhiên |
 |---|---|---|
-| **Có O6** | Đề xuất O1–O6 (từ E1) | **cần chạy** |
-| **Không O6** | O1–O5 (có seed 42) | **cần chạy** |
+| **O1–O5** | `ppoA2_o15` (có seed 42) | `rand_o15` (**cần chạy**) |
 
-Trong mỗi hàng, hai ô chỉ khác trọng số mạng, nên hiệu giữa hai cột chính là đóng góp của mạng. Hiệu giữa hai hàng là đóng góp của O6. Hai hiệu này cũng cho biết O6 có che mất tác dụng của mạng không.
+Hai ô chỉ khác trọng số mạng, nên hiệu giữa chúng chính là đóng góp của mạng.
 
 ```bash
-# mạng ngẫu nhiên, có O6; --ckpt none đứng sau nên ghi đè checkpoint của --new
-python rl/exp_ppo_nsga2.py --new rand_o16=rl/outputs/ppo/checkpoints/best.pt --cfg rand_o16 \
-  --nsga2-args="--ckpt none --lns 40 --lns-iters 30 --lns-route 0.1 --lns-extreme 0.2" --seed 42 --workers 4
-# mạng ngẫu nhiên, không O6
-python rl/exp_ppo_nsga2.py --new rand_o15=rl/outputs/ppo/checkpoints/best.pt --cfg rand_o15 \
-  --nsga2-args="--ckpt none --lns 0" --seed 42 --workers 4
+# seed 42 đã xong; các seed còn lại (script tự bỏ qua file đã có)
+python rl/exp_e2.py --seeds 43 44 45 46
 ```
 
 Chạy seed 42 trước để biết sớm xu hướng, rồi chạy bốn seed còn lại **dù kết quả thế nào**, vì đây là luận điểm trung tâm của phương pháp.
 
-**E2b. Bỏ từng thành phần** khỏi Đề xuất (O1–O6), trên S/N30 và L/N100 (30 instance), seed 42–44
+**E2b. Bỏ từng thành phần** khỏi Đề xuất (O1–O5), trên S/N30 và L/N100 (30 instance), seed 42–44
 
 | Cấu hình | Thay đổi so với Đề xuất |
 |---|---|
@@ -158,20 +154,20 @@ Chạy seed 42 trước để biết sớm xu hướng, rồi chạy bốn seed 
 
 **Lưu ý về thời gian.** Các cấu hình có thời gian mỗi thế hệ khác nhau. Ngoài HV sau 100 thế hệ, cần báo cáo HV **tại thời gian của cấu hình nhanh hơn**, đọc từ lịch sử HV đã lưu.
 
-- **Báo cáo**: bảng 2×2 của E2a theo cỡ; bảng ΔHV và thời gian của E2b; hình xác suất chọn O1–O5 theo thế hệ, lấy từ log. O6 nằm ngoài bộ chọn toán tử nên không có trong hình này.
+- **Báo cáo**: bảng 2×2 của E2a theo cỡ; bảng ΔHV và thời gian của E2b; hình xác suất chọn O1–O5 theo thế hệ, lấy từ log.
 
 ### E3. Cùng thời gian chạy
 
 **Mục đích.** Phương pháp đề xuất chậm hơn PFG-MOEA 12–19 lần khi chạy cùng số thế hệ. Kết quả hiện có chỉ cho thấy nó thắng khi bị cắt ở thời gian của MOEA. Kịch bản này kiểm tra chiều ngược lại: cho MOEA chạy **bằng thời gian của phương pháp đề xuất**.
 
 - **Dữ liệu**: S/N30, L/N100, L/N200 (45 instance).
-- **Phương pháp**: Đề xuất (O1–O6), PFG-MOEA (MOEA mạnh nhất), NSGA-II (cùng khung với đề xuất). 3 seed (42–44).
-- **Ngân sách**: với mỗi instance, T là thời gian của Đề xuất (O1–O6) ở E1, seed 42. Đặt số thế hệ rất lớn để thời gian là điều kiện dừng duy nhất.
+- **Phương pháp**: Đề xuất (O1–O5), PFG-MOEA (MOEA mạnh nhất), NSGA-II (cùng khung với đề xuất). 3 seed (42–44).
+- **Ngân sách**: với mỗi instance, T là thời gian của Đề xuất (O1–O5) ở E1, seed 42. Đặt số thế hệ rất lớn để thời gian là điều kiện dừng duy nhất.
 
 ```bash
 # cần P1
 python rl/exp_moo_seeds.py --algo pfgmoea nsga2 --seeds 42 43 44 --subfolders S/N30 L/N100 L/N200 \
-  --time-from ppoA2_lns --max-gen 100000 --tag eqtime --workers 4
+  --time-from ppoA2_o15 --max-gen 100000 --tag eqtime --workers 4
 ```
 
 - **Báo cáo**: HV tại 10%, 25%, 50% và 100% của T; hình HV theo thời gian (trục log); thắng/thua/hòa tại T.
@@ -196,7 +192,7 @@ python rl/exp_moo_seeds.py --algo pfgmoea nsga2 --seeds 42 43 44 --subfolders S/
 **Mục đích.** Kiểm tra ở cỡ lớn hơn, gồm cả cỡ chưa có trong dữ liệu huấn luyện.
 
 - **Dữ liệu**: L/N300 (trong dải huấn luyện), L/N500 và L/N1000 (ngoài dải). Mỗi cỡ 3 instance: seed 42 × C, R, RC.
-- **Phương pháp**: Đề xuất (O1–O6), Mạng ngẫu nhiên (O1–O6), PFG-MOEA, NSGA-II. Seed 42.
+- **Phương pháp**: Đề xuất (O1–O5), Mạng ngẫu nhiên (O1–O5), PFG-MOEA, NSGA-II. Seed 42.
 - **Ngân sách thời gian**: 30 phút (N300), 60 phút (N500), 120 phút (N1000), giống nhau cho mọi phương pháp. Trước khi chạy, đo thời gian khởi tạo của Đề xuất ở N1000; nếu nó chiếm quá 20% ngân sách thì tăng ngân sách.
 - **Báo cáo**: HV, f1_max, f2 tại f1_max, số thế hệ đã chạy; hình tỉ lệ HV (Đề xuất / PFG-MOEA) theo n. Ở N300, HV của các MOEA đã khoảng 0,95, nên cần xem thêm IGD và f2 tại f1_max.
 - **Giới hạn**: 3 instance mỗi cỡ chỉ cho thấy xu hướng, không đủ để kiểm định. Muốn khẳng định thì tăng lên 15 instance.
@@ -206,7 +202,7 @@ python rl/exp_moo_seeds.py --algo pfgmoea nsga2 --seeds 42 43 44 --subfolders S/
 **Mục đích.** Xem thêm UAV hoặc pin mang lại bao nhiêu, và ưu thế có giữ được khi tham số khác lúc huấn luyện (R = 3, pin 4276 mAh) không.
 
 - **Dữ liệu**: `data/sens_R` (R = 2, 3, 4, 5, 6) và `data/sens_B` (1900, 2850, 4276, 5100 mAh). Mỗi mức 9 instance L/N300. Mức R = 3 / 4276 mAh xuất hiện ở cả hai bộ nên chỉ chạy một lần, còn **72 instance** khác nhau.
-- **Phương pháp**: Đề xuất (O1–O6) và PFG-MOEA, seed 42, 25 phút mỗi instance.
+- **Phương pháp**: Đề xuất (O1–O5) và PFG-MOEA, seed 42, 25 phút mỗi instance.
 - **Báo cáo**:
   - f1_max, f2 tại f1_max và số nút được phục vụ theo từng mức, kèm khoảng tin cậy 95%;
   - mức tăng biên của f1_max: `MG(x_j) = (Ī(x_j) − Ī(x_{j−1})) / Ī(x_{j−1}) × 100%`;
@@ -233,7 +229,7 @@ python rl/exp_moo_seeds.py --algo pfgmoea nsga2 --seeds 42 43 44 --subfolders S/
 cd rl && python ppo/train.py --baseline gae --out outputs/ppo/ablation/T2
 ```
 
-- **Đánh giá**: val_HV và val_UT theo vòng; HV của PPO độc lập (`ppo/solve.py`, không có `--nsga2`); HV của Đề xuất (O1–O6) trên tập hold.
+- **Đánh giá**: val_HV và val_UT theo vòng; HV của PPO độc lập (`ppo/solve.py`, không có `--nsga2`); HV của Đề xuất (O1–O5) trên tập hold.
 
 ## 6. Khối lượng và thứ tự chạy
 
@@ -262,7 +258,7 @@ E2a seed 42 được xếp trước vì rẻ và quyết định cách viết lu
 | Bảng 1 | Tham số bài toán, thuật toán và huấn luyện | `data.md`, §3.1 |
 | Bảng 2 | HV trung bình ± std theo cỡ, kèm kết quả kiểm định | E1 |
 | Bảng 3 | HV theo phân bố C, R, RC | E1 |
-| Bảng 4 | Mạng × O6 | E2a |
+| Bảng 4 | Mạng đã học × mạng ngẫu nhiên | E2a |
 | Bảng 5 | Bỏ từng thành phần | E2b |
 | Bảng 6 | HV tại 10–100% thời gian | E3 |
 | Bảng 7 | So với mặt Pareto chính xác | E4 |
@@ -276,7 +272,6 @@ E2a seed 42 được xếp trước vì rẻ và quyết định cách viết lu
 
 - [ ] Đủ số file cho mọi (phương pháp, cỡ, seed); không có lần chạy lỗi.
 - [ ] Không có lỗi kiểm tra ràng buộc.
-- [ ] Trường `lns` trong file kết quả là `[40, 30, 0.1, 0.2]` với mọi lần chạy O1–O6.
 - [ ] Trường `ckpt` đúng: `none` với mạng ngẫu nhiên.
 - [ ] HV tính lại từ mặt Pareto khớp với HV ghi trong file.
 - [ ] Các bảng thời gian chỉ gồm những lần chạy cùng máy, cùng số tiến trình.

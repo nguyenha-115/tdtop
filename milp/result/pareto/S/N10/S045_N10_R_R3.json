@@ -1,0 +1,3843 @@
+{
+  "status": "Optimal",
+  "num_points": 42,
+  "time_sec": 447.93898248672485,
+  "pareto_front": [
+    {
+      "status": "Optimal",
+      "objective": 0.0,
+      "f1_total_value": 0.0,
+      "f2_total_energy_wh": 0.0,
+      "time_sec": 1.732619047164917,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 0,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 0,
+        "total_drones_used": 0
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            4,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.26368000000000036,
+            0.3395660000000005,
+            0.42917200000000033,
+            0.5322120000000004
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.26368000000000036,
+            0.3395660000000005,
+            0.42917200000000033,
+            3.3333333333333335
+          ],
+          "uavs": [],
+          "sorties": []
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 10.289517075780827,
+      "f1_total_value": 45.0,
+      "f2_total_energy_wh": 10.289517075780827,
+      "time_sec": 3.710139274597168,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 1,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            3,
+            4,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000121,
+            0.14594147338938349,
+            0.31143347338938465,
+            0.4744994733893848,
+            0.5751134733893855
+          ],
+          "departure": [
+            0.0,
+            0.05633547338938315,
+            0.14594147338938349,
+            0.31143347338938465,
+            0.4744994733893852,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                10,
+                1
+              ],
+              "t_launch": 0.0,
+              "t_arrival": 0.056335473389383314,
+              "t_wait": 0.0,
+              "energy_wh": 10.289517075780827,
+              "served_nodes": [
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 14.475367482963518,
+      "f1_total_value": 76.0,
+      "f2_total_energy_wh": 14.47536748296352,
+      "time_sec": 4.196531295776367,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 1,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            4,
+            2,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.268532,
+            0.43159800000000015,
+            0.5187780000000002,
+            0.5322120000000004
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.268532,
+            0.43159800000000015,
+            0.5187780000000002,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 5,
+              "path": [
+                1,
+                15,
+                5
+              ],
+              "t_launch": 0.5187780000000002,
+              "t_arrival": 0.5989962885211556,
+              "t_wait": 0.0,
+              "energy_wh": 14.47536748296352,
+              "served_nodes": [
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 14.529049207849123,
+      "f1_total_value": 85.0,
+      "f2_total_energy_wh": 14.529049207849123,
+      "time_sec": 2.710644006729126,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 1,
+        "unserved_info_nodes": [
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            2,
+            3,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.7909009773538879,
+            0.934128336551731,
+            1.097194336551731,
+            1.1887883365517313,
+            1.2918283365517311
+          ],
+          "departure": [
+            0.7774669773538876,
+            0.8582423365517309,
+            0.934128336551731,
+            1.097194336551731,
+            1.1887883365517313,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                7,
+                1
+              ],
+              "t_launch": 0.7774669773538876,
+              "t_arrival": 0.8582423365517313,
+              "t_wait": 0.0,
+              "energy_wh": 14.529049207849123,
+              "served_nodes": [
+                7
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 20.768890390276972,
+      "f1_total_value": 96.0,
+      "f2_total_energy_wh": 20.768890390276972,
+      "time_sec": 18.611602544784546,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          7,
+          9,
+          10,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            4,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.1006140000000002,
+            0.26368000000000036,
+            0.3395660000000005,
+            0.42917200000000033,
+            0.5322120000000004
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.26368000000000036,
+            0.3395660000000005,
+            0.42917200000000033,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 5,
+              "path": [
+                3,
+                8,
+                11,
+                5
+              ],
+              "t_launch": 0.42917200000000033,
+              "t_arrival": 0.5446173451907768,
+              "t_wait": 0.0,
+              "energy_wh": 20.768890390276972,
+              "served_nodes": [
+                8,
+                11
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 20.842929685758488,
+      "f1_total_value": 103.0,
+      "f2_total_energy_wh": 20.842929685758488,
+      "time_sec": 6.349211931228638,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          10,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            1,
+            4,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.18779400000000024,
+            0.26368000000000036,
+            0.42917200000000033,
+            0.5322120000000004
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.18779400000000024,
+            0.26368000000000036,
+            0.42917200000000033,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 5,
+              "path": [
+                3,
+                9,
+                11,
+                5
+              ],
+              "t_launch": 0.4291720000001343,
+              "t_arrival": 0.5450210318201231,
+              "t_wait": 0.0,
+              "energy_wh": 20.842929685758556,
+              "served_nodes": [
+                9,
+                11
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 21.24525915428877,
+      "f1_total_value": 107.0,
+      "f2_total_energy_wh": 21.24525915428877,
+      "time_sec": 6.271819591522217,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            1,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.10061400000000022,
+            0.18779400000000024,
+            0.2774000000000001,
+            0.47058352810280824,
+            0.5330355281028082
+          ],
+          "departure": [
+            0.0,
+            0.10061400000000022,
+            0.18779400000000024,
+            0.30509152810280826,
+            0.47058352810280824,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                15,
+                9,
+                3
+              ],
+              "t_launch": 0.18779400000000057,
+              "t_arrival": 0.30509152810280826,
+              "t_wait": 0.0,
+              "energy_wh": 21.24525915428877,
+              "served_nodes": [
+                9,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 21.42890922570284,
+      "f1_total_value": 116.0,
+      "f2_total_energy_wh": 21.42890922570284,
+      "time_sec": 6.899918556213379,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          8,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            4,
+            3,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10061400000000022,
+            0.26368000000000036,
+            0.429172,
+            0.5187779999999997,
+            0.5611894967904012
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.26368000000000036,
+            0.42917199999999994,
+            0.547755496790401,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                9,
+                7,
+                1
+              ],
+              "t_launch": 0.42917199999999994,
+              "t_arrival": 0.547755496790401,
+              "t_wait": 0.0,
+              "energy_wh": 21.42890922570284,
+              "served_nodes": [
+                7,
+                9
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 21.96219337579497,
+      "f1_total_value": 148.0,
+      "f2_total_energy_wh": 21.96219337579497,
+      "time_sec": 5.710276126861572,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            2,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.402304,
+            0.5377888030063804
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.4347488030063804,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                15,
+                11,
+                3
+              ],
+              "t_launch": 0.31269800000000014,
+              "t_arrival": 0.4347488030063804,
+              "t_wait": 0.0,
+              "energy_wh": 21.96219337579497,
+              "served_nodes": [
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 22.15318706267165,
+      "f1_total_value": 157.0,
+      "f2_total_energy_wh": 22.15318706267165,
+      "time_sec": 3.085514545440674,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            4,
+            2,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.268532,
+            0.43159800000000015,
+            0.5187780000000002,
+            0.5672267620372522
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.268532,
+            0.43159800000000015,
+            0.553792762037252,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 1,
+              "path": [
+                2,
+                6,
+                7,
+                1
+              ],
+              "t_launch": 0.43159800000000015,
+              "t_arrival": 0.553792762037252,
+              "t_wait": 0.0,
+              "energy_wh": 22.15318706267165,
+              "served_nodes": [
+                6,
+                7
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 25.095012500074148,
+      "f1_total_value": 161.0,
+      "f2_total_energy_wh": 25.095012500074148,
+      "time_sec": 4.739361763000488,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 2,
+        "unserved_info_nodes": [
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            2,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.21495464048018503,
+            0.37802064048018513,
+            0.4696146404801853,
+            0.5726546404801853
+          ],
+          "departure": [
+            0.0,
+            0.1390686404801849,
+            0.21495464048018503,
+            0.37802064048018513,
+            0.4696146404801853,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                15,
+                7,
+                1
+              ],
+              "t_launch": 0.0,
+              "t_arrival": 0.1390686404801849,
+              "t_wait": 0.0,
+              "energy_wh": 25.095012500074148,
+              "served_nodes": [
+                7,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 27.614533892838452,
+      "f1_total_value": 172.0,
+      "f2_total_energy_wh": 27.614533892838452,
+      "time_sec": 9.30843448638916,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          6,
+          7,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            3,
+            1,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.062451999999999924,
+            0.2279439999999999,
+            0.3175499999999998,
+            0.4679980562369894,
+            0.5686120562369896
+          ],
+          "departure": [
+            0.0,
+            0.062451999999999924,
+            0.2279439999999999,
+            0.3808180562369894,
+            0.4679980562369894,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                8,
+                11,
+                15,
+                1
+              ],
+              "t_launch": 0.2279439999999999,
+              "t_arrival": 0.3808180562369894,
+              "t_wait": 0.0,
+              "energy_wh": 27.614533892838452,
+              "served_nodes": [
+                8,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 27.688573188319964,
+      "f1_total_value": 179.0,
+      "f2_total_energy_wh": 27.688573188319964,
+      "time_sec": 20.090205192565918,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            2,
+            3,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.0624520000000266,
+            0.2255180000000201,
+            0.31711200000002027,
+            0.4067180000000268,
+            3.3333333333333335
+          ],
+          "departure": [
+            1.3766765505351941e-14,
+            0.0624520000000266,
+            0.2255180000000201,
+            0.31711200000002027,
+            3.3198993333333466,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                9,
+                11,
+                15,
+                1
+              ],
+              "t_launch": 0.3171120000000145,
+              "t_arrival": 0.4703897428662159,
+              "t_wait": 0.0,
+              "energy_wh": 27.688573188319964,
+              "served_nodes": [
+                9,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 30.533747140398177,
+      "f1_total_value": 185.0,
+      "f2_total_energy_wh": 30.533747140398177,
+      "time_sec": 12.06873369216919,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          10,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            1,
+            2,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.19264599999999987,
+            0.3590010886428625,
+            0.5220670886428627,
+            0.5845190886428626
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.2718210886428624,
+            0.3590010886428625,
+            0.5220670886428627,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                9,
+                12,
+                11,
+                15,
+                1
+              ],
+              "t_launch": 0.10304000000000002,
+              "t_arrival": 0.2718210886428624,
+              "t_wait": 0.0,
+              "energy_wh": 30.533747140398177,
+              "served_nodes": [
+                9,
+                11,
+                12,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 30.546484634599835,
+      "f1_total_value": 188.0,
+      "f2_total_energy_wh": 30.546484634599835,
+      "time_sec": 9.036571502685547,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          8,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            2,
+            4,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.1946340000000002,
+            0.4344845056265929,
+            0.510370505626593,
+            0.5238045056265932
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.27141850562659275,
+            0.4344845056265929,
+            0.510370505626593,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                7,
+                6,
+                2
+              ],
+              "t_launch": 0.10304000000000002,
+              "t_arrival": 0.27141850562659275,
+              "t_wait": 0.0,
+              "energy_wh": 30.546484634599835,
+              "served_nodes": [
+                6,
+                7,
+                9
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 30.61768141426025,
+      "f1_total_value": 193.0,
+      "f2_total_energy_wh": 30.61768141426025,
+      "time_sec": 8.05859661102295,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          6,
+          7,
+          8,
+          9,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            2,
+            3,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.2255180000000002,
+            0.3171120000000004,
+            0.40671800000000025,
+            0.4997681949338241
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.2255180000000002,
+            0.3171120000000004,
+            0.4863341949338241,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                11,
+                15,
+                10,
+                1
+              ],
+              "t_launch": 0.3171120000000004,
+              "t_arrival": 0.4863341949338241,
+              "t_wait": 0.0,
+              "energy_wh": 30.61768141426025,
+              "served_nodes": [
+                10,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 30.777873752240872,
+      "f1_total_value": 202.0,
+      "f2_total_energy_wh": 30.777873752240872,
+      "time_sec": 4.388931512832642,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            1,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.1006140000000002,
+            0.18779400000000024,
+            3.1053893333333336,
+            3.2708813333333335,
+            3.3333333333333335
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            3.0157833333333337,
+            3.1053893333333336,
+            3.2708813333333335,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 1,
+              "path": [
+                2,
+                6,
+                7,
+                10,
+                1
+              ],
+              "t_launch": 0.1006140000000002,
+              "t_arrival": 0.2698074115813138,
+              "t_wait": 0.0,
+              "energy_wh": 30.777873752240872,
+              "served_nodes": [
+                6,
+                7,
+                10
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 30.815921662354953,
+      "f1_total_value": 213.0,
+      "f2_total_energy_wh": 30.815921662354953,
+      "time_sec": 11.289502143859863,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            2,
+            4,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.1006140000000002,
+            0.3460224492957224,
+            0.5115144492957224,
+            0.6145544492957224
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.18295644929572225,
+            0.3460224492957224,
+            0.5115144492957224,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 2,
+              "path": [
+                1,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.013434000000000168,
+              "t_arrival": 0.18295644929572225,
+              "t_wait": 0.0,
+              "energy_wh": 30.815921662354953,
+              "served_nodes": [
+                6,
+                7,
+                13
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 32.581838392905595,
+      "f1_total_value": 233.0,
+      "f2_total_energy_wh": 32.581838392905595,
+      "time_sec": 9.423192262649536,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 3,
+        "unserved_info_nodes": [
+          6,
+          8,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            4,
+            3,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.26368000000000125,
+            0.4291720000000021,
+            0.5187780000000028,
+            0.6235071549654128
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.26368000000000125,
+            0.4291720000000021,
+            0.6100731549654126,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                11,
+                15,
+                7,
+                1
+              ],
+              "t_launch": 0.429172000000003,
+              "t_arrival": 0.6100731549654126,
+              "t_wait": 0.0,
+              "energy_wh": 32.581838392905595,
+              "served_nodes": [
+                7,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 35.42704039085453,
+      "f1_total_value": 239.0,
+      "f2_total_energy_wh": 35.42704039085453,
+      "time_sec": 5.307250738143921,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          6,
+          8,
+          9,
+          10,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            1,
+            2,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.19264599999999987,
+            0.38662465803097934,
+            0.5496906580309795,
+            0.6121426580309794
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.2994446580309793,
+            0.38662465803097934,
+            0.5496906580309795,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                12,
+                11,
+                15,
+                7,
+                1
+              ],
+              "t_launch": 0.10304000000000002,
+              "t_arrival": 0.2994446580309793,
+              "t_wait": 0.0,
+              "energy_wh": 35.42704039085453,
+              "served_nodes": [
+                7,
+                11,
+                12,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 38.23417890994908,
+      "f1_total_value": 257.0,
+      "f2_total_energy_wh": 38.23417890994908,
+      "time_sec": 7.646080732345581,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          6,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            2,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.402304,
+            0.6274624081960191
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.524422408196019,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                7,
+                15,
+                11,
+                8,
+                3
+              ],
+              "t_launch": 0.31269800000000014,
+              "t_arrival": 0.524422408196019,
+              "t_wait": 0.0,
+              "energy_wh": 38.23417890994908,
+              "served_nodes": [
+                7,
+                8,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 38.30821820543059,
+      "f1_total_value": 264.0,
+      "f2_total_energy_wh": 38.30821820543059,
+      "time_sec": 11.975084066390991,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          6,
+          8,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            4,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.2636800000000026,
+            0.3395660000000027,
+            0.42917200000000255,
+            0.6547340948252358
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.2636800000000026,
+            0.3395660000000027,
+            0.5516940948252336,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                7,
+                15,
+                11,
+                9,
+                3
+              ],
+              "t_launch": 0.3395660000000027,
+              "t_arrival": 0.5516940948252336,
+              "t_wait": 0.0,
+              "energy_wh": 38.30821820543059,
+              "served_nodes": [
+                7,
+                9,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 41.153392157508804,
+      "f1_total_value": 270.0,
+      "f2_total_energy_wh": 41.153392157508804,
+      "time_sec": 18.380736112594604,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 5,
+        "unserved_info_nodes": [
+          6,
+          8,
+          10,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            2,
+            1,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.402304,
+            0.643369440601892
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.2255180000000001,
+            0.31269800000000014,
+            0.540329440601892,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                7,
+                15,
+                11,
+                12,
+                9,
+                3
+              ],
+              "t_launch": 0.31269800000000014,
+              "t_arrival": 0.540329440601892,
+              "t_wait": 0.0,
+              "energy_wh": 41.153392157508804,
+              "served_nodes": [
+                7,
+                9,
+                11,
+                12,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 41.20652508247482,
+      "f1_total_value": 278.0,
+      "f2_total_energy_wh": 41.20652508247482,
+      "time_sec": 11.312850713729858,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          6,
+          8,
+          9,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            3,
+            2,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.10304000000000002,
+            0.3329278045094717,
+            0.49599380450947184,
+            0.5584458045094718
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.2413338045094715,
+            0.3329278045094717,
+            0.49599380450947184,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 1,
+              "land": 3,
+              "path": [
+                1,
+                10,
+                7,
+                15,
+                11,
+                3
+              ],
+              "t_launch": 0.013434000000000168,
+              "t_arrival": 0.2413338045094715,
+              "t_wait": 0.0,
+              "energy_wh": 41.20652508247482,
+              "served_nodes": [
+                7,
+                10,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 41.69941380180259,
+      "f1_total_value": 305.0,
+      "f2_total_energy_wh": 41.69941380180259,
+      "time_sec": 17.646694898605347,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 4,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            3,
+            2,
+            1,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.3195380000000001,
+            0.5458201638016011,
+            0.5592541638016013
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.4586401638016012,
+            0.5458201638016011,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                11,
+                15,
+                7,
+                6,
+                2
+              ],
+              "t_launch": 0.22794399999999992,
+              "t_arrival": 0.4586401638016012,
+              "t_wait": 0.0,
+              "energy_wh": 41.69941380180259,
+              "served_nodes": [
+                6,
+                7,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 44.544615799751526,
+      "f1_total_value": 311.0,
+      "f2_total_energy_wh": 44.544615799751526,
+      "time_sec": 4.968274116516113,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 5,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            1,
+            3,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.13833800000000007,
+            0.22794399999999992,
+            0.3195380000000001,
+            0.574757666867171
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.13833800000000007,
+            0.22794399999999992,
+            0.47414366686717085,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                12,
+                11,
+                15,
+                7,
+                6,
+                2
+              ],
+              "t_launch": 0.22794399999999992,
+              "t_arrival": 0.47414366686717085,
+              "t_wait": 0.0,
+              "energy_wh": 44.544615799751526,
+              "served_nodes": [
+                6,
+                7,
+                11,
+                12,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 47.35175431884607,
+      "f1_total_value": 329.0,
+      "f2_total_energy_wh": 47.35175431884607,
+      "time_sec": 11.260953664779663,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 5,
+        "unserved_info_nodes": [
+          9,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            2,
+            3,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25238600000000044,
+            0.3439800000000006,
+            0.6169454170322111
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25238600000000044,
+            0.513905417032211,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 3,
+              "path": [
+                2,
+                6,
+                7,
+                15,
+                11,
+                8,
+                3
+              ],
+              "t_launch": 0.25238600000000044,
+              "t_arrival": 0.513905417032211,
+              "t_wait": 0.0,
+              "energy_wh": 47.35175431884607,
+              "served_nodes": [
+                6,
+                7,
+                8,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 47.42579361432758,
+      "f1_total_value": 336.0,
+      "f2_total_energy_wh": 47.42579361432758,
+      "time_sec": 16.944822549819946,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 5,
+        "unserved_info_nodes": [
+          8,
+          10,
+          12,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            3,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25481200000000026,
+            0.34640600000000044,
+            0.617349103661423
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25481200000000026,
+            0.5167351036614228,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                11,
+                15,
+                7,
+                6,
+                2
+              ],
+              "t_launch": 0.25481200000000026,
+              "t_arrival": 0.5167351036614228,
+              "t_wait": 0.0,
+              "energy_wh": 47.42579361432758,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 50.270967566405794,
+      "f1_total_value": 342.0,
+      "f2_total_energy_wh": 50.270967566405794,
+      "time_sec": 14.020665884017944,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 6,
+        "unserved_info_nodes": [
+          8,
+          10,
+          13,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            3,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25481200000000026,
+            0.34640600000000044,
+            0.6328524494380838
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.08932000000000029,
+            0.25481200000000026,
+            0.5322384494380837,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                12,
+                11,
+                15,
+                7,
+                6,
+                2
+              ],
+              "t_launch": 0.25481200000000026,
+              "t_arrival": 0.5322384494380837,
+              "t_wait": 0.0,
+              "energy_wh": 50.270967566405794,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                12,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 50.36214840148588,
+      "f1_total_value": 361.0,
+      "f2_total_energy_wh": 50.36214840148588,
+      "time_sec": 8.599294424057007,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 5,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          12,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.013434000000000168,
+            0.1006140000000002,
+            0.19220800000000038,
+            0.5441298510600716,
+            0.6065818510600716
+          ],
+          "departure": [
+            0.0,
+            0.013434000000000168,
+            0.1006140000000002,
+            0.3786378510600717,
+            0.5441298510600716,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 3,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                15,
+                11,
+                3
+              ],
+              "t_launch": 0.1006140000000002,
+              "t_arrival": 0.3786378510600717,
+              "t_wait": 0.0,
+              "energy_wh": 50.36214840148588,
+              "served_nodes": [
+                6,
+                7,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 53.20735039943482,
+      "f1_total_value": 367.0,
+      "f2_total_energy_wh": 53.20735039943482,
+      "time_sec": 16.41809916496277,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 6,
+        "unserved_info_nodes": [
+          8,
+          9,
+          10,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            3,
+            2,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.3195380000000001,
+            0.6086513541256411,
+            0.6220853541256413
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.521471354125641,
+            0.6086513541256411,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                12,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.22794399999999992,
+              "t_arrival": 0.521471354125641,
+              "t_wait": 0.0,
+              "energy_wh": 53.20735039943482,
+              "served_nodes": [
+                6,
+                7,
+                11,
+                12,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 56.01448891852937,
+      "f1_total_value": 385.0,
+      "f2_total_energy_wh": 56.01448891852937,
+      "time_sec": 20.533750295639038,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 6,
+        "unserved_info_nodes": [
+          9,
+          10,
+          12,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            4,
+            3,
+            2,
+            1,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.3195380000000001,
+            0.6239711042906808,
+            0.6374051042906808
+          ],
+          "departure": [
+            0.0,
+            0.06245199999999995,
+            0.22794399999999992,
+            0.5367911042906808,
+            0.6239711042906808,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                8,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.22794399999999992,
+              "t_arrival": 0.5367911042906808,
+              "t_wait": 0.0,
+              "energy_wh": 56.01448891852937,
+              "served_nodes": [
+                6,
+                7,
+                8,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 56.08852821401088,
+      "f1_total_value": 392.0,
+      "f2_total_energy_wh": 56.08852821401088,
+      "time_sec": 7.68777871131897,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 6,
+        "unserved_info_nodes": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            3,
+            1,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.19220800000000038,
+            0.49947079091989266,
+            0.5753567909198928,
+            0.6378087909198927
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.4098647909198928,
+            0.49947079091989266,
+            0.5753567909198928,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 3,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                15,
+                11,
+                9,
+                3
+              ],
+              "t_launch": 0.1006140000000002,
+              "t_arrival": 0.4098647909198928,
+              "t_wait": 0.0,
+              "energy_wh": 56.08852821401088,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 58.93370216608909,
+      "f1_total_value": 398.0,
+      "f2_total_energy_wh": 58.93370216608909,
+      "time_sec": 15.262176752090454,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 7,
+        "unserved_info_nodes": [
+          8,
+          10,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            2,
+            1,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.1946340000000002,
+            0.5149741366965537,
+            0.5908601366965538,
+            0.6533121366965537
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.4277941366965537,
+            0.5149741366965537,
+            0.5908601366965538,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                12,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.10304000000000002,
+              "t_arrival": 0.4277941366965537,
+              "t_wait": 0.0,
+              "energy_wh": 58.93370216608909,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                12,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 59.63833952824533,
+      "f1_total_value": 406.0,
+      "f2_total_energy_wh": 59.63833952824533,
+      "time_sec": 9.197285413742065,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 6,
+        "unserved_info_nodes": [
+          8,
+          9,
+          12,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            2,
+            1,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.10304000000000002,
+            0.1946340000000002,
+            0.28181400000000023,
+            0.599196315560222,
+            0.661648315560222
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.1946340000000002,
+            0.5233103155602219,
+            0.599196315560222,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 1,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                15,
+                11,
+                10,
+                1
+              ],
+              "t_launch": 0.1946340000000002,
+              "t_arrival": 0.5233103155602219,
+              "t_wait": 0.0,
+              "energy_wh": 59.63833952824533,
+              "served_nodes": [
+                6,
+                7,
+                10,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 61.7376205850435,
+      "f1_total_value": 416.0,
+      "f2_total_energy_wh": 61.7376205850435,
+      "time_sec": 11.927363872528076,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 7,
+        "unserved_info_nodes": [
+          10,
+          12,
+          14
+        ],
+        "total_sorties": 1,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            3,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            2.727171505673461,
+            2.892663505673461,
+            2.9842575056734617,
+            3.3333333333333335
+          ],
+          "departure": [
+            0.0,
+            2.651285505673461,
+            2.727171505673461,
+            2.892663505673461,
+            3.2327193333333333,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 1,
+              "sorties": [
+                "T1-S1"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                8,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 2.892663505673461,
+              "t_arrival": 3.232719333333335,
+              "t_wait": 0.0,
+              "energy_wh": 61.73762058504349,
+              "served_nodes": [
+                6,
+                7,
+                8,
+                9,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 66.30400599431019,
+      "f1_total_value": 430.0,
+      "f2_total_energy_wh": 66.30400599431019,
+      "time_sec": 39.43429923057556,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 7,
+        "unserved_info_nodes": [
+          9,
+          12,
+          14
+        ],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000168,
+            0.14351547338938334,
+            0.2351094733893835,
+            0.6178545776800632,
+            0.6803065776800632
+          ],
+          "departure": [
+            0.0,
+            0.05633547338938329,
+            0.14351547338938334,
+            0.45236257768006416,
+            0.6178545776800632,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                10,
+                1
+              ],
+              "t_launch": 0.0,
+              "t_arrival": 0.05633547338938329,
+              "t_wait": 0.0,
+              "energy_wh": 10.289517075780825,
+              "served_nodes": [
+                10
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 2,
+              "land": 3,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                15,
+                11,
+                8,
+                3
+              ],
+              "t_launch": 0.14351547338938334,
+              "t_arrival": 0.45236257768006416,
+              "t_wait": 0.0,
+              "energy_wh": 56.014488918529366,
+              "served_nodes": [
+                6,
+                7,
+                8,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 66.37804528979171,
+      "f1_total_value": 437.0,
+      "f2_total_energy_wh": 66.37804528979171,
+      "time_sec": 18.288660287857056,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 7,
+        "unserved_info_nodes": [
+          8,
+          12,
+          14
+        ],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.013434000000000168,
+            0.14351547338938336,
+            0.23510947338938354,
+            0.6182582643092762,
+            0.6807102643092762
+          ],
+          "departure": [
+            0.0,
+            0.056335473389383314,
+            0.14351547338938336,
+            0.452766264309276,
+            0.6182582643092762,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                10,
+                1
+              ],
+              "t_launch": 0.0,
+              "t_arrival": 0.056335473389383314,
+              "t_wait": 0.0,
+              "energy_wh": 10.289517075780827,
+              "served_nodes": [
+                10
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 2,
+              "land": 3,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                15,
+                11,
+                9,
+                3
+              ],
+              "t_launch": 0.14351547338938336,
+              "t_arrival": 0.452766264309276,
+              "t_wait": 0.0,
+              "energy_wh": 56.088528214010886,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 69.22321924186991,
+      "f1_total_value": 443.0,
+      "f2_total_energy_wh": 69.22321924186991,
+      "time_sec": 6.521513223648071,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 8,
+        "unserved_info_nodes": [
+          8,
+          14
+        ],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            4,
+            3,
+            2,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.013434000000000335,
+            2.7424731966367797,
+            2.9079651966367797,
+            2.99955919663678,
+            3.3333333333333335
+          ],
+          "departure": [
+            1.6653345369377348e-16,
+            2.6665871966367796,
+            2.7424731966367797,
+            2.9079651966367797,
+            3.2327193333333333,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                10,
+                1
+              ],
+              "t_launch": 1.6653345369377348e-16,
+              "t_arrival": 0.056335473389383495,
+              "t_wait": 0.0,
+              "energy_wh": 10.289517075780822,
+              "served_nodes": [
+                10
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                12,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 2.9079651966367797,
+              "t_arrival": 3.2327193333333333,
+              "t_wait": 0.0,
+              "energy_wh": 58.933702166089084,
+              "served_nodes": [
+                6,
+                7,
+                9,
+                11,
+                12,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 72.02713766082434,
+      "f1_total_value": 461.0,
+      "f2_total_energy_wh": 72.02713766082434,
+      "time_sec": 6.9439616203308105,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 8,
+        "unserved_info_nodes": [
+          12,
+          14
+        ],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            1,
+            3,
+            2,
+            4,
+            5
+          ],
+          "arrival": [
+            0.0,
+            0.013434000000000152,
+            0.14594147338938424,
+            0.2375354733893844,
+            0.6490633010492579,
+            0.7115153010492579
+          ],
+          "departure": [
+            -1.5612511283791264e-17,
+            0.056335473389384216,
+            0.14594147338938424,
+            0.48599730104925815,
+            0.6490633010492579,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 0,
+              "land": 1,
+              "path": [
+                0,
+                10,
+                1
+              ],
+              "t_launch": 3.544618302579276e-16,
+              "t_arrival": 0.05633547338938385,
+              "t_wait": 0.0,
+              "energy_wh": 10.28951707578083,
+              "served_nodes": [
+                10
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 3,
+              "land": 2,
+              "path": [
+                3,
+                9,
+                8,
+                11,
+                15,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.14594147338938424,
+              "t_arrival": 0.48599730104925815,
+              "t_wait": 0.0,
+              "energy_wh": 61.7376205850435,
+              "served_nodes": [
+                6,
+                7,
+                8,
+                9,
+                11,
+                13,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 75.79933861808328,
+      "f1_total_value": 467.0,
+      "f2_total_energy_wh": 75.79933861808328,
+      "time_sec": 12.070906639099121,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 9,
+        "unserved_info_nodes": [
+          14
+        ],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            3,
+            1,
+            2,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.10304000000000002,
+            0.19264599999999987,
+            0.39079256881066726,
+            0.683199667650451,
+            0.745651667650451
+          ],
+          "departure": [
+            0.0,
+            0.10304000000000002,
+            0.3036125688106672,
+            0.5201336676504509,
+            0.683199667650451,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 3,
+              "land": 1,
+              "path": [
+                3,
+                9,
+                12,
+                8,
+                11,
+                15,
+                1
+              ],
+              "t_launch": 0.10304000000000002,
+              "t_arrival": 0.3036125688106672,
+              "t_wait": 0.0,
+              "energy_wh": 36.35873026615911,
+              "served_nodes": [
+                8,
+                9,
+                11,
+                12,
+                15
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 1,
+              "land": 2,
+              "path": [
+                1,
+                10,
+                7,
+                13,
+                6,
+                2
+              ],
+              "t_launch": 0.3036125688106672,
+              "t_arrival": 0.5201336676504509,
+              "t_wait": 0.0,
+              "energy_wh": 39.44060835192417,
+              "served_nodes": [
+                6,
+                7,
+                10,
+                13
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "Optimal",
+      "objective": 85.48781072156491,
+      "f1_total_value": 470.0,
+      "f2_total_energy_wh": 85.48781072156491,
+      "time_sec": 7.908673286437988,
+      "summary": {
+        "num_trucks_available": 1,
+        "num_trucks_used": 1,
+        "num_info_nodes": 10,
+        "num_info_nodes_served": 10,
+        "unserved_info_nodes": [],
+        "total_sorties": 2,
+        "total_drones_used": 1
+      },
+      "routes": [
+        {
+          "id": 1,
+          "route": [
+            0,
+            2,
+            1,
+            3,
+            4,
+            5
+          ],
+          "arrival": [
+            -0.0,
+            0.1006140000000002,
+            0.18779400000000024,
+            0.4067410988397838,
+            0.5722330988397838,
+            0.7233868295546559
+          ],
+          "departure": [
+            0.0,
+            0.1006140000000002,
+            0.31713509883978397,
+            0.4067410988397838,
+            0.660934829554656,
+            3.3333333333333335
+          ],
+          "uavs": [
+            {
+              "id": "T1-U1",
+              "num_sorties": 2,
+              "sorties": [
+                "T1-S1",
+                "T1-S2"
+              ]
+            }
+          ],
+          "sorties": [
+            {
+              "id": "T1-S1",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 1,
+              "launch": 2,
+              "land": 1,
+              "path": [
+                2,
+                6,
+                13,
+                7,
+                10,
+                1
+              ],
+              "t_launch": 0.1006140000000002,
+              "t_arrival": 0.31713509883978397,
+              "t_wait": 0.0,
+              "energy_wh": 39.44060835192417,
+              "served_nodes": [
+                6,
+                7,
+                10,
+                13
+              ]
+            },
+            {
+              "id": "T1-S2",
+              "truck": 1,
+              "uav": "T1-U1",
+              "uav_trip_no": 2,
+              "launch": 3,
+              "land": 4,
+              "path": [
+                3,
+                9,
+                12,
+                8,
+                11,
+                15,
+                14,
+                4
+              ],
+              "t_launch": 0.4067410988397838,
+              "t_arrival": 0.660934829554656,
+              "t_wait": 0.0,
+              "energy_wh": 46.04720236964074,
+              "served_nodes": [
+                8,
+                9,
+                11,
+                12,
+                14,
+                15
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

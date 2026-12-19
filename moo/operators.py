@@ -80,7 +80,8 @@ def make_chromosome(P: Problem, fill: float, greedy: bool, rng=RNG):
         else:
             for j in rng.choice(reach_j, size=min(m, len(reach_j)), replace=False):
                 ik[j] = rng.uniform(KEY_MIN_ACTIVE, KEY_HIGH)
-    x[nr:] = ik
+    x[nr:nr + P.num_info] = ik
+    x[-1] = rng.uniform(KEY_LOW, KEY_HIGH)                          # gen 2-opt: bật / tắt ngẫu nhiên
     return _clip(x)
 
 
@@ -144,6 +145,7 @@ def crossover(problem: Problem, indi1: Individual, indi2: Individual):
     nr = problem.num_road
     if nr and RNG.random() < 0.5:
         c1[:nr], c2[:nr] = x1[:nr], x2[:nr]
+        c1[-1], c2[-1] = x1[-1], x2[-1]                     # gen 2-opt đi cùng khối hành trình
     if RNG.random() < SBX_RATE:
         c1, c2 = sbx(c1, c2)
     return _new(c1), _new(c2)

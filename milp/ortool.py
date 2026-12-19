@@ -1,7 +1,12 @@
 """
+MILP TD-TOP hai mục tiêu (max f1, min f2) theo mo_hinh_TD-TOP_moi.md. Chạy từ thư mục milp/.
+
+    --obj f1       max f1                                                -> result/f1
+    --obj pareto   min f2, quét ε-constraint trên f1: toàn bộ mặt Pareto -> result/pareto
+
 Ví dụ:
-    python td_top.py --filename S042_N10_R_R3.json --subfolder S/N10
-    python td_top.py --subfolder S/N10
+    python ortool.py --filename S042_N10_R_R3.json --subfolder S/N10 --obj pareto
+    python ortool.py --subfolder S/N10 --obj f1
 """
 from ortools.linear_solver import pywraplp
 import numpy as np
@@ -20,7 +25,8 @@ parser.add_argument("--subfolder", type=str,
 parser.add_argument("--s_max", type=int, default=2,
                      help="Số sortie tối đa / UAV nếu data không khai báo SORTIES_PER_TRUCK")
 parser.add_argument("--timelimit", type=float, default=36000.0,
-                     help="Giới hạn thời gian giải (giây); mặc định 10 giờ = 36000s")
+                     help="Giới hạn thời gian của MỖI lần giải (giây); mặc định 10 giờ = 36000s")
+parser.add_argument("--obj", choices=["f1", "pareto"], default="pareto", help="Chế độ giải (xem đầu file)")
 args = parser.parse_args()
 
 DATA_ROOT = "../data/data"
@@ -51,7 +57,7 @@ else:
 
 def run(filename, subfolder):
     data_path = os.path.join(DATA_ROOT, subfolder, filename)
-    output_dir = os.path.join(RESULT_ROOT, "f2", subfolder)
+    output_dir = os.path.join(RESULT_ROOT, args.obj, subfolder)
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, filename)
 
@@ -182,10 +188,9 @@ def run(filename, subfolder):
         return solver.Sum([x[i, j, q] for i in V2])
 
     # Hàm mục tiêu
-    # f1_expr = solver.Sum([p[i] * z[i, q] for i in V2 for q in Q])                 # (36)
+    f1_expr = solver.Sum([p[i] * z[i, q] for i in V2 for q in Q])                 # (36)
     f2_expr = solver.Sum([E[q] for q in Q])                                      # (37)
-    # solver.Maximize(f1_expr)
-    solver.Minimize(f2_expr)
+    eps_con = solver.Add(f1_expr >= 0)      # ε-constraint: f1 >= eps, cận dưới đổi trước mỗi lần giải
     # Lộ trình xe tải
     for k in K:  # (38)
         solver.Add(w0[k] == solver.Sum([y[k, id_start, j] for j in out_T[id_start]]))
@@ -206,7 +211,7 @@ def run(filename, subfolder):
                     solver.Add(nu[k, j] >= nu[k, i] + 1 - len(N1) * (1 - y[k, i, j]))
 
     # Mục 5.2: Lộ trình UAV / sortie 
-    for i in V2: 
+    for i in V2:  # (42)
         solver.Add(solver.Sum([z[i, q] for q in Q]) <= 1)
 
     for i in V2:  # (43)
@@ -308,14 +313,25 @@ def run(filename, subfolder):
         solver.Add(E[q] <= THETA * u[q])
 
     print(f"[{filename}] Model: {solver.NumVariables()} biến, {solver.NumConstraints()} ràng buộc")
-    print("Đang giải...")
 
     solver.SetTimeLimit(int(args.timelimit * 1000))
-    start_time = time.time()
-    status = solver.Solve()
-    running_time = time.time() - start_time
+    params = pywraplp.MPSolverParameters()
+    params.SetDoubleParam(params.RELATIVE_MIP_GAP, 0.0)     # mặc định 1e-4 -> điểm Pareto có thể lệch
+    SOLVED = (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE)
 
-    if status in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+    def solve(obj, eps):
+        """Tối ưu obj với f1 >= eps -> (status, thời gian giải)."""
+        eps_con.SetLb(eps)
+        if obj == "f1":
+            solver.Maximize(f1_expr)
+        else:
+            solver.Minimize(f2_expr)
+        t0 = time.time()
+        st = solver.Solve(params)
+        return st, time.time() - t0
+
+    def extract(status, running_time):
+        """Lời giải hiện tại của solver -> dict kết quả."""
         status_str = "Optimal" if status == pywraplp.Solver.OPTIMAL else "Feasible"
 
         # ---------- Quy ước đặt tên ----------
@@ -463,23 +479,57 @@ def run(filename, subfolder):
         result_data = {
             "status": status_str,
             "objective": solver.Objective().Value(),
-            # "f1_total_value": f1_expr.solution_value(),
+            "f1_total_value": float(round(f1_expr.solution_value())),      # p_i nguyên
             "f2_total_energy_wh": f2_expr.solution_value(),
             "time_sec": running_time,
             "summary": summary,
             "routes": routes,
         }
 
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(result_data, f, indent=2, ensure_ascii=False)
+        return result_data
 
-        # print(f"f1 (giá trị thu được) = {result_data['f1_total_value']:.2f}")
-        print(f"f2 (năng lượng, Wh)   = {result_data['f2_total_energy_wh']:.4f}")
-        print(f"Trạng thái: {status_str}, thời gian giải: {running_time:.1f}s")
+    def save(result):
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+
+    if args.obj == "f1":
+        status, running_time = solve("f1", 0.0)
+        if status not in SOLVED:
+            print(f"[{filename}] Không tìm được lời giải khả thi (status={status}, {running_time:.1f}s)")
+            return
+        result = extract(status, running_time)
+        save(result)
+        print(f"f1 = {result['f1_total_value']:.0f}, f2 = {result['f2_total_energy_wh']:.4f} Wh, "
+              f"{result['status']}, {running_time:.1f}s")
         print(f"✔ Kết quả đã lưu: {output_path}")
-    else:
-        print(f"[{filename}] Không tìm được lời giải khả thi trong giới hạn thời gian "
-              f"(status={status}, {running_time:.1f}s)")
+        return
+
+    # ---------------- Quét ε-constraint ----------------
+    # f1 nguyên: giải min f2 với f1 >= v, được điểm (f1, f2), rồi đặt v = f1 + 1. Mọi điểm Pareto đều được sinh ra;
+    # điểm có cùng f2 nhưng f1 nhỏ hơn điểm sau thì bị loại. v = 0 cho nghiệm tầm thường (0, 0).
+    total_p = sum(p.values())
+    points, total_time, v, exact, complete = [], 0.0, 0, True, False
+    while not complete:
+        status, dt = solve("f2", float(v))
+        total_time += dt
+        if status == pywraplp.Solver.INFEASIBLE:
+            complete = True                                 # không còn nghiệm với f1 >= v
+        elif status not in SOLVED:
+            print(f"  f1 >= {v}: dừng, hết giờ mà chưa có nghiệm (status={status}, {dt:.1f}s)")
+            break
+        else:
+            pt = extract(status, dt)
+            exact = exact and pt["status"] == "Optimal"
+            f1, f2 = pt["f1_total_value"], pt["f2_total_energy_wh"]
+            print(f"  f1 >= {v:>5}: f1 = {f1:>5.0f}, f2 = {f2:9.4f} Wh, {pt['status']}, {dt:.1f}s", flush=True)
+            points = [o for o in points if o["f2_total_energy_wh"] < f2 - 1e-6] + [pt]
+            v = int(f1) + 1
+            complete = v > total_p
+        save({"status": "Optimal" if exact and complete else "Incomplete",      # Optimal = mặt Pareto chính xác
+              "num_points": len(points), "time_sec": total_time, "pareto_front": points})
+    print(f"{len(points)} điểm Pareto, {'chính xác' if exact and complete else 'CHƯA đầy đủ / chưa chứng minh tối ưu'}, "
+          f"{total_time:.1f}s")
+    print(f"✔ Kết quả đã lưu: {output_path}")
 
 
 for fname, sfolder in files:

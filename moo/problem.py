@@ -185,7 +185,7 @@ class Problem:
         self.f1_ref = max(1.0, float(sum(self.profit[i] for i in self.reach_info)))
         self.f2_ref = max(1e-6, self.theta * min(sum(self.cap), max(1, len(self.reach_info))))
 
-        self.n_var = self.num_road + self.num_info
+        self.n_var = self.num_road + self.num_info + 1      # +1: gen 2-opt (gen cuối)
         self.truck_width = (KEY_HIGH - KEY_LOW) / max(1, self.num_trucks)
 
     # ---------------------------------------------------------------- chuẩn hóa mục tiêu
@@ -200,7 +200,11 @@ class Problem:
         return x[:self.num_road]
 
     def info_keys(self, x):
-        return x[self.num_road:]
+        return x[self.num_road:self.num_road + self.num_info]
+
+    def use_2opt(self, x):
+        """Gen cuối > 0 -> 2-opt lộ trình xe. Chromosome cũ (chưa có gen này) luôn chạy 2-opt."""
+        return len(x) < self.n_var or x[-1] > 0
 
     def truck_of_key(self, key):
         k = int((min(max(key, KEY_LOW), KEY_HIGH) - KEY_LOW) // self.truck_width)

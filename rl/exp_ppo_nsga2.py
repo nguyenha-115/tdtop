@@ -94,7 +94,7 @@ def main():
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--convert-only", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--nsga2-args", default="", help='tham số thêm cho rl.ppo.nsga2, vd "--lns 40 --lns-route 0.1"')
+    ap.add_argument("--nsga2-args", default="", help='tham số thêm cho rl.ppo.nsga2, vd "--pop 100 --gen 100"')
     ap.add_argument("--time-from", default=None, metavar="CFG",
                     help="giới hạn thời gian mỗi instance = thời gian chạy của cấu hình CFG trên instance đó")
     a = ap.parse_args()

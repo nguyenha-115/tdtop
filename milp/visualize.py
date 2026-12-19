@@ -23,8 +23,8 @@ parser.add_argument(
     "--algo",
     type=str,
     # default="f1",
-    default="f2",
-    help="Thư mục kết quả trong result_root (ortool.py ghi vào 'f2'). Default: f2",
+    default="pareto",
+    help="Thư mục kết quả trong result_root (ortool.py ghi vào 'pareto'). Default: pareto",
     # help="Thư mục kết quả trong result_root (ortool.py ghi vào 'f1'). Default: f1",
 )
 parser.add_argument("--data_root", type=str, default="../data/data", help="Thư mục gốc data (instance JSON)")
@@ -83,6 +83,8 @@ def run(filename: str, subfolder: str):
         data = json.load(f)
     with open(result_path, "r", encoding="utf-8") as f:
         result = json.load(f)
+    if result.get("pareto_front"):      # result/pareto lưu cả mặt Pareto -> vẽ điểm cuối (f1 lớn nhất)
+        result = result["pareto_front"][-1]
 
     # ------------------------------------------------------------------
     # Đọc dữ liệu instance

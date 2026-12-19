@@ -50,49 +50,59 @@ def generate_reference_points(num_objs, pop_size):
     return [list(r) for r in _reference_points(num_objs, num_divisions(num_objs, pop_size))]
 
 
-def _hyperplane_intercepts(F):
-    """Như construct_hyperplane gốc: điểm cực trị = cá thể có mục tiêu o lớn nhất (cá thể cuối nếu hòa)."""
+def _normalize(F):
+    """Chuẩn hóa NSGA-III: trừ điểm lý tưởng, tìm điểm cực trị bằng ASF, chia cho điểm cắt hyperplane
+    (nếu suy biến hoặc điểm cắt không dương thì dùng giá trị lớn nhất mỗi mục tiêu)."""
     m = F.shape[1]
-    n = F.shape[0]
-    ext_idx = [n - 1 - int(np.argmax(F[::-1, o])) for o in range(m)]
-    E = F[ext_idx]
-    dup = any((E[i] == E[j]).all() for i in range(m) for j in range(i + 1, m))
-    if dup:
-        return E[np.arange(m), np.arange(m)]
-    return 1 / np.linalg.solve(E, np.ones(m))
+    ideal = F.min(axis=0)
+    T = F - ideal
+    W = np.full((m, m), 1e-6)
+    np.fill_diagonal(W, 1.0)
+    ext_idx = [int(np.argmin((T / W[i]).max(axis=1))) for i in range(m)]
+    E = T[ext_idx]
+    worst = T.max(axis=0)
+    try:
+        intercepts = 1 / np.linalg.solve(E, np.ones(m))
+        if not np.all(np.isfinite(intercepts)) or np.any(intercepts <= 1e-6):
+            intercepts = worst
+    except np.linalg.LinAlgError:
+        intercepts = worst
+    intercepts = np.where(intercepts > 1e-12, intercepts, 1.0)
+    return T / intercepts
 
 
-def niching_select(individuals, k, pop_size):
+def niching_select(individuals, k, pop_size, selected=()):
+    """Chọn k cá thể từ front cuối `individuals`. `selected` = các cá thể đã được chọn từ những front trước:
+    chúng tham gia chuẩn hóa và số cá thể đã có của mỗi điểm tham chiếu (niche count), như NSGA-III gốc."""
     if len(individuals) == k:
         return individuals
     n = len(individuals)
-    F = np.asarray([ind.objectives for ind in individuals], dtype=float)  # (n, m)
-
-    # chuẩn hóa (giữ như bản gốc; kết quả chỉ lưu lên cá thể, không dùng cho phép liên kết bên dưới)
-    ideal = F.min(axis=0)
-    denom = _hyperplane_intercepts(F) - ideal
-    denom = np.where(np.abs(denom) > 1e-20, denom, 1e-20)
-    norm = F / denom
-    for ind, v in zip(individuals, norm.tolist()):
+    ns = len(selected)
+    F_all = np.asarray([ind.objectives for ind in list(selected) + list(individuals)], dtype=float)
+    norm = _normalize(F_all)                       # (ns + n, m), chuẩn hóa trên S_t = selected + front cuối
+    for ind, v in zip(list(selected) + list(individuals), norm.tolist()):
         ind.normalized_values = v
 
-    # liên kết: khoảng cách từ điểm tham chiếu tới đường thẳng qua gốc theo hướng vector mục tiêu (như bản gốc)
-    m_obj = F.shape[1]
+    # liên kết: khoảng cách vuông góc từ điểm đã chuẩn hóa tới đường tham chiếu (gốc -> điểm tham chiếu)
+    m_obj = F_all.shape[1]
     R = _reference_points(m_obj, num_divisions(m_obj, pop_size))  # (r, m), r ~ pop_size
-    with np.errstate(divide="ignore", invalid="ignore"):
-        kk = (F @ R.T) / (F * F).sum(axis=1)[:, None]  # (n, r)
-        diff = kk[:, :, None] * F[:, None, :] - R[None, :, :]
-        dist = np.sqrt((diff * diff).sum(axis=2))
+    U = R / np.linalg.norm(R, axis=1, keepdims=True)
+    proj = norm @ U.T                                            # (N, r)
+    dist2 = (norm * norm).sum(axis=1)[:, None] - proj * proj
+    dist = np.sqrt(np.maximum(dist2, 0.0))
     best = np.argmin(dist, axis=1)
-    best_dist = dist[np.arange(n), best]
+    best_dist = dist[np.arange(len(norm)), best]
 
     r = len(R)
-    assoc = [[] for _ in range(r)]  # chỉ số cá thể theo thứ tự liên kết
-    for i, j in enumerate(best.tolist()):
+    count = [0] * r
+    for j in best[:ns].tolist():                   # niche count từ các cá thể đã chọn
+        count[j] += 1
+    best_f, dist_f = best[ns:], best_dist[ns:]     # chỉ front cuối là ứng viên
+    assoc = [[] for _ in range(r)]
+    for i, j in enumerate(best_f.tolist()):
         assoc[j].append(i)
-    count = [len(a) for a in assoc]
     alive = list(range(r))  # điểm tham chiếu còn dùng được, giữ thứ tự gốc
-    for ind, d in zip(individuals, best_dist.tolist()):
+    for ind, d in zip(individuals, dist_f.tolist()):
         ind.ref_point_distance = d
 
     res_idx = []
@@ -103,7 +113,7 @@ def niching_select(individuals, k, pop_size):
         lst = assoc[j]
         if lst:
             if count[j] == 0:
-                pos = min(range(len(lst)), key=lambda p: best_dist[lst[p]])
+                pos = min(range(len(lst)), key=lambda p: dist_f[lst[p]])
             else:
                 pos = random.randint(0, len(lst) - 1)
             res_idx.append(lst.pop(pos))
@@ -136,7 +146,7 @@ def sel_nsga_iii(individuals, k):
     if limit > 0:
         for f in range(limit):
             selection += fronts[f]
-    selection += niching_select(fronts[limit], k - len(selection), k)   # k = pop_size
+    selection += niching_select(fronts[limit], k - len(selection), k, selection)   # k = pop_size
     return selection
 
 

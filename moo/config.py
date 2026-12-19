@@ -7,9 +7,11 @@ Các thuật toán trong moo_algorithm đều CỰC TIỂU HÓA, nên cal_fitnes
     o1 = 1 - f1 / F1_REF,   o2 = f2 / F2_REF      (lời giải khả thi luôn nằm trong [0, 1] x [0, 1])
 
 Mã hóa (random key, mọi gen nằm trong [KEY_LOW, KEY_HIGH] = [-pi, pi] để khớp Individual.repair()):
-    chromosome = [khóa nút đường (num_road)] + [khóa nút thông tin (num_info)]
+    chromosome = [khóa nút đường (num_road)] + [khóa nút thông tin (num_info)] + [gen 2-opt (1)]
     * khóa nút đường: chia [-pi, pi] thành K khoảng bằng nhau -> xe tải; trong một xe, khóa tăng dần = thứ tự thăm
     * khóa nút thông tin: > 0 -> nút được chọn phục vụ, khóa càng lớn càng được chèn sớm; <= 0 -> bỏ qua
+    * gen 2-opt: > 0 -> chạy 2-opt cho lộ trình xe tải khi giải mã; <= 0 -> giữ nguyên thứ tự mã hóa
+      (f2 chỉ tính năng lượng UAV nên lộ trình xe ngắn nhất chưa chắc tối ưu; để tiến hóa tự chọn)
 """
 
 import argparse
@@ -39,9 +41,8 @@ INFEASIBLE_OFFSET = 1.0  # lời giải vi phạm T có fitness >= 1 + INFEASIBL
 KEY_LOW, KEY_HIGH = -math.pi, math.pi
 KEY_MIN_ACTIVE = 0.05    # khóa nút thông tin được bật sẽ nằm trong [KEY_MIN_ACTIVE, KEY_HIGH]
 
-# ----------------------------------------------------------------- bộ giải mã
+# ----------------------------------------------------------------- bộ giải mã (2-opt lộ trình xe: do gen cuối quyết định)
 DECODER = {
-    "route_2opt": True,   # 2-opt lộ trình xe tải sau khi phân xe theo khóa
     "opt_order": True,    # tối ưu thứ tự nút trong từng sortie
     "reposition": True,   # chuyển sortie sang cung khác nếu tiết kiệm năng lượng
     "second_pass": True,  # chèn lại các nút còn chỗ sau khi cải thiện
@@ -55,6 +56,8 @@ PM_ETA = 20.0
 SBX_RATE = 0.3           # xác suất lai từng gen trong SBX
 MAX_STEP = 3             # số bước đột biến tối đa của random_move
 
+GENE_FLIP = 0.25         # xác suất đột biến hành trình (move_route) là lật gen 2-opt
+
 MUTATION_PROBS = {"add": 0.25, "drop": 0.25, "swap": 0.2, "route": 0.15, "poly": 0.15}
 LS_RATE = 0.0            # xác suất local_search sau đột biến (ghi đè bằng --ls-rate)
 LS_STEPS = 10
@@ -63,7 +66,7 @@ LS_STEPS = 10
 ALGO_DEFAULT = {
     "nsga2": {"pop_size": 100, "max_gen": 100, "crossover_rate": 0.9, "mutation_rate": 0.3},
     "nsga3": {"pop_size": 100, "max_gen": 100, "crossover_rate": 0.9, "mutation_rate": 0.3},
-    "moead": {"pop_size": 100, "max_gen": 100, "neighbor_size": 10},
+    "moead": {"pop_size": 100, "max_gen": 100, "neighbor_size": 10, "mutation_rate": 0.3},
     "mode": {"pop_size": 100, "max_gen": 100, "F": 0.5, "CR": 0.9},
     "mopso": {"pop_size": 100, "max_gen": 100, "w": 0.4, "c1": 1.5, "c2": 1.5},
     "pfgmoea": {"pop_size": 100, "max_gen": 100, "GK": 10, "sigma": 0.01,

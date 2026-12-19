@@ -25,7 +25,7 @@ Mạng dựng lời giải từng bước. Ở mỗi bước, nó nhìn trạng 
 | [model.py](../rl/ppo/model.py) | Mạng `PPONet` và hàm giải mã song song `rollout` |
 | [train.py](../rl/ppo/train.py) | Huấn luyện PPO và đánh giá trên tập validation |
 | [solve.py](../rl/ppo/solve.py) | Giải bằng PPO độc lập, hoặc NSGA-II + PPO (`--nsga2`) |
-| [nsga2.py](../rl/ppo/nsga2.py), [operators.py](../rl/ppo/operators.py), [lns.py](../rl/ppo/lns.py), [sol.py](../rl/ppo/sol.py) | Khung NSGA-II, các toán tử O1–O6 và biểu diễn lời giải |
+| [nsga2.py](../rl/ppo/nsga2.py), [operators.py](../rl/ppo/operators.py), [sol.py](../rl/ppo/sol.py) | Khung NSGA-II, các toán tử O1–O5 và biểu diễn lời giải |
 
 ---
 
@@ -309,7 +309,6 @@ Khi giải, mạng được **giữ cố định** và đóng vai trò toán t�
 | **O3** lai lộ trình | có | lai OX hai lộ trình xe, giữ sortie trên các cung còn tồn tại, mạng điền phần còn lại |
 | **O4** tìm kiếm cục bộ | không | leo đồi bằng các phép đổi trên sortie và lộ trình |
 | **O5** thang Pareto | không | chèn dần và xóa dần nút từ một lời giải cha để lấp khoảng trống |
-| **O6** LNS | không | gỡ một nhóm nút thông tin rồi chèn tham lam lại theo λ; chạy thêm 40 chuỗi × 30 vòng mỗi thế hệ |
 
 **Teacher forcing ở O2 và O3.** Phần được giữ lại của cha được áp dụng thẳng, mạng không can thiệp. Các nút thuộc phần giữ lại bị khóa, nên mạng chỉ quyết định phần bị phá.
 
@@ -325,8 +324,6 @@ Lệnh chạy, trong thư mục `rl`:
 python ppo/train.py --out outputs/ppo/<tên>              # huấn luyện; không có --out sẽ ghi đè best.pt
 python ppo/solve.py --subfolder S/N10                    # PPO độc lập
 python ppo/solve.py --subfolder S/N10 --nsga2            # NSGA-II + PPO, O1–O5
-python ppo/solve.py --subfolder S/N10 --nsga2 \
-  --lns 40 --lns-iters 30 --lns-route 0.1 --lns-extreme 0.2    # thêm O6 (mặc định tắt)
 ```
 
 ### Mã giả

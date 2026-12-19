@@ -11,10 +11,9 @@ from population import Population, Individual
 # cải thiện độ phức tạp rồi
 
 def init_weight_vectors_2d(pop_size):
-    wvs = []
-    for i in np.arange(0, 1 + sys.float_info.epsilon, 1 / (pop_size - 1)):
-        wvs.append([i, 1 - i])
-    return np.array(wvs)
+    # linspace: luôn đúng pop_size vector (np.arange với bước 1/(n-1) có thể thừa / thiếu 1 do sai số dấu phẩy động)
+    i = np.linspace(0.0, 1.0, pop_size)
+    return np.stack([i, 1.0 - i], axis=1)
 
 def init_weight_vectors_3d(pop_size):
     wvs = []
@@ -66,12 +65,12 @@ class MOEADPopulation(Population):
                 off1 = mutation_operator(problem, off1)
             offspring.append(off1)
         return offspring
-    
+
     # def mutation(self, problem, mutation_operator):
     #     for i in range(self.pop_size):
     #         if np.random.rand() < 0.1:
     #             self.indivs[i] = mutation_operator(problem, self.indivs[i])
-    
+
 
     def natural_selection(self):
         self.indivs, O = self.indivs[:self.pop_size], self.indivs[self.pop_size:]
@@ -107,7 +106,7 @@ class MOEADPopulation(Population):
             self.external_pop.append(indi)
             E = np.vstack([E, o])
         self._ext_F = E
-    
+
     # def update_weights(self, problem, indivs: list):
     #     for i in range(self.pop_size):
     #         wv = self.weights[i]
@@ -118,8 +117,8 @@ class MOEADPopulation(Population):
     #                 self.indivs[j] = self.indivs[i]
 
 
-def run_moead(processing_number, problem, indi_list, pop_size, max_gen, neighborhood_size, 
-              init_weight_vectors, crossover_operator,mutation_operator, cal_fitness):
+def run_moead(processing_number, problem, indi_list, pop_size, max_gen, neighborhood_size,
+              init_weight_vectors, crossover_operator,mutation_operator, cal_fitness, mutation_rate=0.3):
     print("MOEA/D")
     moead_pop = MOEADPopulation(pop_size, neighborhood_size, init_weight_vectors)
     moead_pop.pre_indi_gen(indi_list)
@@ -131,7 +130,7 @@ def run_moead(processing_number, problem, indi_list, pop_size, max_gen, neighbor
     result = pool.starmap(cal_fitness, arg)
     for individual, fitness in zip(moead_pop.indivs, result):
         individual.objectives = fitness
-    
+
     moead_pop.update_external(moead_pop.indivs)
     # moead_pop.update_weights(problem, moead_pop.indivs)
     print("Generation 0: Done")
@@ -141,7 +140,8 @@ def run_moead(processing_number, problem, indi_list, pop_size, max_gen, neighbor
     history[0] = Pareto_store
 
     for gen in range(max_gen):
-        offspring = moead_pop.reproduction(problem, crossover_operator, mutation_operator, 0.1)
+        # trước đây gắn cứng 0.1; nay lấy từ config (cùng mutation_rate với NSGA-II)
+        offspring = moead_pop.reproduction(problem, crossover_operator, mutation_operator, mutation_rate)
         arg = []
         for individual in offspring:
             arg.append((problem, individual))

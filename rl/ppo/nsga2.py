@@ -1,7 +1,8 @@
-"""NSGA-II + PPO: mạng PPO đã huấn luyện (cố định) làm toán tử O1-O3, cộng tìm kiếm cục bộ O4/O5.
+"""PPOPS (phương pháp đề xuất) - NSGA-II + PPO: mạng PPO đã huấn luyện (cố định) làm toán tử O1-O3, cộng tìm kiếm
+cục bộ O4/O5. Cấu hình đề xuất = mặc định (--ops O1 O2 O3 O4 O5); kết quả seed 42: rl/outputs/compare/ppoA2_o15.
 (Chuyển từ bản dùng chung với mạng POMO cũ - nay đã xóa; thuật toán giữ nguyên.)
 
-Chạy (từ thư mục gốc dự án):
+Chạy:
     python -m rl.ppo.nsga2 --subfolder S/N10
     python -m rl.ppo.nsga2 --subfolder S/N10 --filename S042_N10_R_R3.json --ckpt rl/outputs/ppo/checkpoints/best.pt
 Tham số mặc định ở mục `ppo.nsga2` của rl/config.yaml; dòng lệnh ghi đè.
@@ -34,7 +35,6 @@ import torch
 from . import operators as ops
 from .common import DATA_ROOT, N_AUG, RL_DIR, Instance, das_dennis, load_config, moo_utils, set_seed
 from .env import Env
-from .lns import Front, lns_chain
 from .model import PPONet
 from .sol import assign_lambda, build_state, crowding, hv2d, nd_mask, nd_sort
 
@@ -278,37 +278,6 @@ def make_children(ctx, pop, archive, counts, args, Lam):
     return kids
 
 
-def lns_children(ctx, pop, archive, args):
-    """O6: `lns` chuỗi LNS mỗi thế hệ (ngân sách cố định, ngoài bộ chọn toán tử thích nghi vì mỗi chuỗi trả về
-    nhiều con). Cha lấy từ archive theo lưới PFG, tỉ lệ lns_extreme là điểm f1 lớn nhất; lns_route = xác suất đổi
-    lộ trình xe trước khi phá-xây."""
-    rng = ctx.rng
-    if args.lns <= 0 or not archive.sols:
-        return []
-    front = Front(archive.objs())
-    mt = PFGMating(archive.sols, rng, args.GK, args.sigma)
-    top = max(archive.sols, key=lambda s: s.f1)
-    kids = []
-    for _ in range(args.lns):
-        if rng.random() < args.lns_extreme:
-            p, lam = top, (0.99, 0.01)
-        else:
-            p = mt.pick()
-            lam = p.lam if p.lam is not None else ctx.random_lam()
-            a = float(np.clip(lam[0] + rng.normal(0, 0.03), 0.01, 0.995))
-            lam = (a, 1.0 - a)
-        routes = arcs = None
-        if rng.random() < args.lns_route:
-            routes = ops.mut_route(ctx, p.routes)
-            arcs, _ = ops.carry_sorties(ctx.inst, routes, [p])
-            if ops.build_state(ctx.inst.P, routes, arcs) is None:
-                arcs = {}
-        for s in lns_chain(ctx, p, lam, front, args.lns_iters, routes=routes, arcs=arcs):
-            s.lam, s.op = lam, "O6"
-            kids.append(s)
-    return kids
-
-
 def sparse_parents(ctx, archive, pop, n, pick=None):
     """Cha cho O5: nửa từ archive theo crowding (vùng thưa của mặt Pareto), nửa từ quần thể (pick: lưới PFG
     hoặc giải đấu)."""
@@ -334,7 +303,9 @@ def run(inst, policy, args, log=print):
     t0 = time.time()
     ctx = ops.Ctx(inst, policy, rng, Lam, 1 if args.no_aug else N_AUG, args.scalar)
 
-    pop = init_population(ctx, args.pop, Lam)
+    # --no-init-net: quần thể đầu chỉ từ khởi tạo heuristic kiểu moo (cùng điểm xuất phát với moo), mạng chỉ dùng
+    # trong các toán tử O1-O5
+    pop = init_population(ctx, args.pop, Lam) if getattr(args, "init_net", True) else []
     archive = Archive()     # archive dẫn hướng của NSGA-II + RL (dùng cho O1, O5, tín dụng toán tử)
     if args.init_heur:      # khởi tạo heuristic kiểu moo bổ sung cho quần thể đầu
         sigs0 = {s.sig for s in pop}
@@ -365,7 +336,6 @@ def run(inst, policy, args, log=print):
             s.lam = l
         counts = dict(zip(sel_ops, rng.multinomial(args.pop, selector.probs())))
         kids = [k for k in make_children(ctx, pop, archive, counts, args, Lam) if k.feasible]
-        kids += lns_children(ctx, pop, archive, args)
         uniq = []
         for k in kids:
             if k.sig not in sigs:
@@ -424,14 +394,12 @@ def build_parser():
     p.add_argument("--o2-route", type=float, help="O2: xác suất đột biến lộ trình xe tải trước khi phá-xây")
     p.add_argument("--o4-route", type=float, help="O4: xác suất mỗi bước là phép đi trên lộ trình xe tải")
     p.add_argument("--o4-extreme", type=float, help="O4: tỉ lệ lần gọi tăng cường điểm f1 lớn nhất của archive")
-    p.add_argument("--lns", type=int, help="O6: số chuỗi LNS mỗi thế hệ (0 = tắt, thuật toán như trước)")
-    p.add_argument("--lns-iters", type=int, help="O6: số vòng phá-xây mỗi chuỗi")
-    p.add_argument("--lns-route", type=float, help="O6: xác suất đột biến lộ trình xe trước chuỗi")
-    p.add_argument("--lns-extreme", type=float, help="O6: tỉ lệ chuỗi xuất phát từ điểm f1 lớn nhất")
     p.add_argument("--GK", type=int, help="PFG: số ô lưới mỗi mục tiêu")
     p.add_argument("--sigma", type=float, help="PFG: biên lưới (thang mục tiêu chuẩn hóa)")
     p.add_argument("--init-heur", action=argparse.BooleanOptionalAction,
                    help="bổ sung quần thể đầu bằng khởi tạo heuristic kiểu moo (sweep + NN / ngẫu nhiên)")
+    p.add_argument("--init-net", action=argparse.BooleanOptionalAction,
+                   help="sinh quần thể đầu bằng mạng (O1); --no-init-net = chỉ khởi tạo heuristic kiểu moo")
     p.add_argument("--seed", type=int)
     p.add_argument("--time-limit", type=float)
     p.add_argument("--log-every", type=int)
@@ -439,7 +407,7 @@ def build_parser():
     p.set_defaults(data_root=str(DATA_ROOT), ckpt=str(RL_DIR / "outputs/ppo/checkpoints/best.pt"), pop=100, gen=100, M=100,
                    ops=list(ops.OPS), rho=[0.2, 0.4], ls_steps=20, scalar="weighted", polish=0.5, o5_steps=3,
                    mating="pfg", GK=10, sigma=0.01, pls=True, o4_archive=0.5, o2_route=0.3, o4_route=0.3,
-                   o4_extreme=0.1, lns=0, lns_iters=30, lns_route=0.3, lns_extreme=0.2, init_heur=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
+                   o4_extreme=0.1, init_heur=True, init_net=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
     cfg_path = sys.argv[sys.argv.index("--config") + 1] if "--config" in sys.argv else None
     p.set_defaults(**load_config("nsga2", cfg_path))
     return p
@@ -493,8 +461,8 @@ def main(argv=None):
         front = sorted(archive.sols, key=lambda s: s.f1)
         print(f"-> {len(front)} điểm Pareto, HV={archive.hv():.4f}, thời gian {el:.1f}s, lỗi verify={errs}", flush=True)
         res = {"instance": f.name, "mode": "offline", "ckpt": str(args.ckpt), "ops": args.ops,
-               "init_heur": bool(args.init_heur), "mating": args.mating,
-               "lns": [args.lns, args.lns_iters, args.lns_route, args.lns_extreme], "pop": args.pop, "seed": args.seed,
+               "init_heur": bool(args.init_heur), "init_net": bool(args.init_net), "mating": args.mating,
+               "pop": args.pop, "seed": args.seed,
                "time": el, "hv": archive.hv(), "hv_ref": list(HV_REF),
                "verify_errors": errs, "history": [{"gen": g, "hv": h, "archive": a, "t": t} for g, h, a, t in hist],
                "front": [solution_record(P, s) for s in front]}

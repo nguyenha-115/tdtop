@@ -10,7 +10,7 @@ Phần 3 - lân cận trên chromosome (bật / tắt / đổi nút thông tin, 
 
 import numpy as np
 
-from config import DECODER, EPS, INFEASIBLE_OFFSET, KEY_HIGH, KEY_LOW, KEY_MIN_ACTIVE, MAX_STEP, W_T
+from config import DECODER, EPS, GENE_FLIP, INFEASIBLE_OFFSET, KEY_HIGH, KEY_LOW, KEY_MIN_ACTIVE, MAX_STEP, W_T
 from problem import Problem, State, sortie_metrics
 
 
@@ -479,12 +479,12 @@ def _route_2opt(P: Problem, route, max_pass):
 # ====================================================================
 def decode(P: Problem, x) -> State:
     """chromosome -> State:
-    1. khóa nút đường -> phân xe + thứ tự thăm (rồi 2-opt);
+    1. khóa nút đường -> phân xe + thứ tự thăm (rồi 2-opt nếu gen cuối > 0);
     2. chèn tham lam các nút thông tin được chọn theo thứ tự khóa giảm dần;
     3. cải thiện (thứ tự bay, đổi cung) rồi thử chèn lại các nút chưa chèn được."""
     x = np.asarray(x, dtype=float)
     routes = P.keys_to_routes(P.road_keys(x))
-    if DECODER["route_2opt"]:
+    if P.use_2opt(x):
         routes = [route_2opt(P, r) for r in routes]
     st = State(P, routes)
     chosen = P.selected_info(P.info_keys(x))
@@ -509,6 +509,7 @@ def encode(P: Problem, st: State, x_ref=None):
     for j, n in enumerate(P.info_ids):
         v = abs(ik[j]) if abs(ik[j]) >= KEY_MIN_ACTIVE else KEY_MIN_ACTIVE
         x[P.num_road + j] = v if n in st.served else -v
+    x[-1] = KEY_LOW                 # tắt 2-opt để giải mã lại đúng lộ trình của st
     return x
 
 
@@ -558,9 +559,12 @@ def move_swap(P: Problem, x, rng):
 
 
 def move_route(P: Problem, x, rng):
-    """Đổi hành trình xe tải: hoán đổi hai nút / chuyển một nút sang xe khác / đảo một đoạn (2-opt)."""
+    """Đổi hành trình xe tải: lật gen 2-opt / hoán đổi hai nút / chuyển một nút sang xe khác / đảo một đoạn."""
     nr = P.num_road
     if nr == 0:
+        return x
+    if rng.random() < GENE_FLIP:
+        x[-1] = -x[-1]
         return x
     op = rng.randint(3)
     if op == 0 and nr >= 2:
