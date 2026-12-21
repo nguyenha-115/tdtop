@@ -1,50 +1,27 @@
-"""Toán tử biến đổi của NSGA-II + PPO.
-
-    O1  lấy mẫu chính sách pi_theta(. | I, lambda)                      - khám phá toàn cục
-    O2  phá-xây có hướng dẫn: giữ Pha A, xóa sortie trên rho cung, giải mã lại Pha B
-        (teacher forcing cho phần giữ, lấy mẫu từ pi_theta cho phần xóa)  - khai thác cục bộ có học
-    O3  lai ghép lộ trình: OX trên giant tour -> tách theo xe (sửa nếu vi phạm T) -> Pha B bằng pi_theta,
-        giữ sortie của các cung còn tồn tại                              - kết hợp cấu trúc xe
-    O4  tìm kiếm cục bộ trên sortie (chèn / xóa / chuyển / hoán đổi / 2-opt) kiểm khả thi bằng simulator
-    O5  thang Pareto (Pareto ladder): đánh bóng cha rồi đi dọc mặt Pareto bằng chuỗi chèn tham lam
-        (tăng f1 với chi phí năng lượng biên nhỏ nhất) và chuỗi xóa tham lam (giảm f2 với tổn thất f1 nhỏ nhất);
-        mọi bước trung gian đều là con -> lấp các khoảng trống của mặt Pareto chỉ trong một lần gọi
-
-    heuristic_init: khởi tạo như moo init_population - sweep quanh kho + láng giềng gần nhất (50%) hoặc ngẫu nhiên,
-        tỉ lệ bật nút trải đều [0, 1] (nút có giá trị/năng lượng cao trước, có nhiễu) -> bổ sung cho quần thể đầu
-
-polish(st): cải thiện tất định một lời giải mà không đổi tập nút phục vụ - tối ưu thứ tự bay từng sortie
-    (2-opt / or-opt) và chuyển sortie sang cung rẻ hơn, rồi chèn lại nút nếu còn chỗ miễn phí năng lượng.
-    Áp cho con của O1-O3 (tham số polish) -> mạng chỉ cần chọn đúng tập nút / cấu trúc, phần tinh chỉnh
-    năng lượng do đánh bóng đảm nhận.
-
-Mọi hàm nhận `ctx` (Ctx) và trả về danh sách Sol.
-"""
-
 import math
 
 import numpy as np
+import torch
 
 from .common import State
 from .env import Env
-from .model import encode_instance, rollout
+from .model import collate, encode_instance, rollout
 from .sol import Sol, build_state, route_time, scalarize, sortie_metrics
 
-import local_move as lm  # moo/local_move.py: thao tác State (chèn / xóa / tối ưu thứ tự bay); moo/ đã trong sys.path
+import local_move as lm
 
 OPS = ("O1", "O2", "O3", "O4", "O5")
 
 
 class Ctx:
-    """Ngữ cảnh một instance: mạng PPO (cố định), encoder cache, RNG, tập lambda.
-    inst: rl/ppo/common.Instance. decode(specs, greedy) -> (list Sol, list Env); teacher forcing của O2/O3 do
-    rl/ppo/env.Env đảm nhận (route_guide, arc_guide, guide_free, blocked)."""
 
     def __init__(self, inst, policy, rng, Lam, n_aug=8, scalar="weighted", chunk=1024):
         self.inst, self.policy, self.rng, self.Lam = inst, policy, rng, Lam
         self.enc = encode_instance(policy, inst, n_aug)
         self.n_aug, self.scalar, self.chunk = n_aug, scalar, chunk
         self._aug = 0
+        self.guide_p = 0.0
+        self.prior_cache = {}
 
     def next_aug(self):
         self._aug = (self._aug + 1) % self.n_aug
@@ -61,7 +38,6 @@ class Ctx:
         return Sol(P, e.routes, arcs)
 
     def decode(self, specs, greedy=False):
-        """specs: list dict(lam, route_guide, arc_guide, guide_free, blocked). Trả (list Sol, list Env)."""
         envs = [Env(self.inst, s["lam"], aug=self.next_aug(), route_guide=s.get("route_guide"),
                     arc_guide=s.get("arc_guide"), guide_free=s.get("guide_free", True), blocked=s.get("blocked"))
                 for s in specs]
@@ -70,27 +46,23 @@ class Ctx:
         return [self.to_sol(e) for e in envs], envs
 
 
-# --------------------------------------------------------------------- O1
 def o1_sample(ctx, lams, greedy=False):
     sols, _ = ctx.decode([{"lam": l} for l in lams], greedy=greedy)
     return sols
 
 
-# --------------------------------------------------------------------- O2
 def all_arcs(routes):
     return [(k, idx) for k, r in enumerate(routes) for idx in range(len(r) + 1)]
 
 
 def mut_route(ctx, routes):
-    """Đột biến lộ trình xe tải (như đột biến "route" của moo): hoán đổi hai nút đường / chuyển một nút sang vị trí
-    bất kỳ của một xe bất kỳ / đảo một đoạn / đảo cả lộ trình; sửa nếu vượt T (không sửa được -> giữ nguyên)."""
     rng, K = ctx.rng, ctx.inst.K
     new = [list(r) for r in routes]
     pos = [(k, i) for k, r in enumerate(new) for i in range(len(r))]
     if len(pos) < 2:
         return new
     op = int(rng.integers(4))
-    if op == 3:                 # đảo toàn bộ một lộ trình (sortie đổi đầu cất cánh)
+    if op == 3:
         cand = [r for r in new if len(r) >= 2]
         if cand:
             cand[int(rng.integers(len(cand)))].reverse()
@@ -113,8 +85,6 @@ def mut_route(ctx, routes):
 
 
 def carry_sorties(inst, child, parents):
-    """Giữ sortie của các cha trên những cung (a, b) còn tồn tại trong lộ trình con `child` (tôn trọng R_k, |Q_k|,
-    không trùng nút). Trả (arc_guide, các nút đã dùng)."""
     K = inst.K
     cmap = {}
     for k, r in enumerate(child):
@@ -141,8 +111,6 @@ def carry_sorties(inst, child, parents):
 
 
 def o2_destroy_rebuild(ctx, parents, lams, rho, p_route=0.0):
-    """p_route: xác suất đột biến lộ trình xe tải trước khi phá (sortie trên cung còn tồn tại được giữ, mạng xây lại
-    phần còn lại) -> mạng khám phá cả lộ trình, không chỉ sortie."""
     specs = []
     for par, lam in zip(parents, lams):
         if p_route > 0 and ctx.rng.random() < p_route:
@@ -166,7 +134,6 @@ def o2_destroy_rebuild(ctx, parents, lams, rho, p_route=0.0):
     return sols
 
 
-# --------------------------------------------------------------------- O3
 def _giant(routes):
     seq = []
     for k, r in enumerate(routes):
@@ -206,7 +173,6 @@ def _split(seq, K):
 
 
 def repair_routes(inst, routes, iters=60):
-    """Chuyển nút từ xe quá T sang xe khác (chèn rẻ nhất). Trả None nếu không sửa được."""
     routes = [list(r) for r in routes]
     tG, end, T = inst.tG, inst.end, inst.T
     for _ in range(iters):
@@ -249,19 +215,30 @@ def o3_route_crossover(ctx, pairs, lams):
     return sols
 
 
-# --------------------------------------------------------------------- O4
 def _unserved(inst, arcs):
     srv = {x for v in arcs.values() for s in v for x in s}
     return [int(v) for v, ok in zip(inst.info, inst.reach_info) if ok and int(v) not in srv]
 
 
-def _random_move(inst, routes, arcs, rng):
-    keys = list(arcs.keys())
+def _random_move(inst, routes, arcs, rng, prior=None, gp=0.0):
     all_k = all_arcs(routes)
     new = {k: [list(s) for s in v] for k, v in arcs.items()}
     op = rng.choice(["insert", "new", "remove", "move", "swap", "two_opt", "replace"])
     uns = _unserved(inst, new)
     sorties = [(k, i) for k, v in new.items() for i in range(len(v))]
+    if prior is not None and op in ("insert", "new") and uns and rng.random() < gp:
+        pick = prior.sample(rng, uns)
+        if pick is not None:
+            (kind, k, idx, first), v = pick
+            if kind == "ext":
+                tgt = [s for s in new.get((k, idx), []) if s and s[0] == first] or new.get((k, idx), [])
+                if tgt:
+                    t = tgt[int(rng.integers(len(tgt)))]
+                    t.insert(int(rng.integers(len(t) + 1)), v)
+                    return {kk: vv for kk, vv in new.items() if vv}
+            else:
+                new.setdefault((k, idx), []).append([v])
+                return {kk: vv for kk, vv in new.items() if vv}
     if op == "insert" and uns and sorties:
         k, i = sorties[rng.integers(len(sorties))]
         v = uns[rng.integers(len(uns))]
@@ -289,7 +266,7 @@ def _random_move(inst, routes, arcs, rng):
         else:
             a, b = int(rng.integers(len(s1))), int(rng.integers(len(s2)))
             s1[a], s2[b] = s2[b], s1[a]
-    elif op == "replace" and uns and sorties:    # đổi một nút đang phục vụ lấy một nút chưa phục vụ
+    elif op == "replace" and uns and sorties:
         k, i = sorties[rng.integers(len(sorties))]
         s = new[k][i]
         s[int(rng.integers(len(s)))] = uns[rng.integers(len(uns))]
@@ -306,10 +283,6 @@ def _random_move(inst, routes, arcs, rng):
 
 
 def _decode_move(ctx, routes, arcs):
-    """Phép đi qua bộ giải mã (không gian tìm kiếm của moo: lộ trình + thứ tự ưu tiên chèn nút):
-    50% đột biến lộ trình xe tải; luôn nhiễu thứ tự ưu tiên của tập nút đang phục vụ (đổi chỗ hai nút / dịch một nút /
-    thêm một nút chưa phục vụ, ưu tiên giá trị/năng lượng cao / bỏ một nút), rồi giải mã lại bằng chèn tham lam +
-    đánh bóng. Thứ tự chèn quyết định cách xếp nút vào sortie khi pin sát giới hạn. Trả (routes, arcs, State) | None."""
     rng, P = ctx.rng, ctx.inst.P
     new = mut_route(ctx, routes) if rng.random() < 0.5 else [list(r) for r in routes]
     order = [n for key in sorted(arcs) for s in arcs[key] for n in s]
@@ -335,12 +308,6 @@ def _decode_move(ctx, routes, arcs):
 
 
 def o4_local_search(ctx, sol, lam, steps=20, enters=None, p_route=0.0):
-    """Leo đồi theo hàm vô hướng hóa lambda. enters (Sol -> bool, vd Archive.would_enter): tìm kiếm cục bộ Pareto -
-    mọi lời giải trung gian khả thi vào được archive cũng được trả về làm con (lấp khoảng trống của mặt, như
-    PFG-MOEA sinh con giữa hai ô lưới), và bước đi trội lời giải hiện tại luôn được nhận.
-    p_route: xác suất mỗi bước là phép đi qua bộ giải mã (_decode_move: lộ trình + thứ tự chèn) thay cho phép đi
-    trên sortie.
-    Trả list Sol (phần tử đầu = lời giải cuối của leo đồi)."""
     P, inst = inst_P(ctx), ctx.inst
     routes, arcs = sol.copy_plan()
     st = build_state(P, routes, arcs)
@@ -348,6 +315,8 @@ def o4_local_search(ctx, sol, lam, steps=20, enters=None, p_route=0.0):
         return [sol]
     G = float(scalarize(P, st.profit, st.energy, lam, ctx.scalar))
     extra = []
+    gp = getattr(ctx, "guide_p", 0.0)
+    prior = get_prior(ctx, sol, lam) if gp > 0 else None
     for _ in range(steps):
         if p_route > 0 and ctx.rng.random() < p_route:
             mv = _decode_move(ctx, routes, arcs)
@@ -355,7 +324,7 @@ def o4_local_search(ctx, sol, lam, steps=20, enters=None, p_route=0.0):
                 continue
             r2, cand, st2 = mv
         else:
-            r2, cand = routes, _random_move(inst, routes, arcs, ctx.rng)
+            r2, cand = routes, _random_move(inst, routes, arcs, ctx.rng, prior, gp)
             if cand is None:
                 continue
             st2 = build_state(P, routes, cand)
@@ -377,7 +346,66 @@ def inst_P(ctx):
     return ctx.inst.P
 
 
-# --------------------------------------------------------------------- đánh bóng + O5
+class ProbeEnv(Env):
+
+    def __init__(self, *a, **k):
+        self.probes = []
+        super().__init__(*a, **k)
+
+    def _guide(self, mask):
+        g = super()._guide(mask)
+        if g is not None and self.stage == 2 and g >= self.n and mask[:self.n].any():
+            k, idx = self.arcs[self.ai]
+            first = None
+            if g == self.n:
+                lst = sorted(self.arc_guide.get((k, idx), []), key=lambda s: s[0])
+                first = lst[self.m][0] if self.m < len(lst) and lst[self.m] else None
+            self.probes.append(("ext" if g == self.n else "new", k, idx, first, self._observe(mask)))
+        return g
+
+
+class Prior:
+
+    def __init__(self, slots, P):
+        self.slots, self.P = slots, P
+        self.pref = P.max(0) if len(P) else np.zeros(0)
+
+    def sample(self, rng, uns):
+        W = self.P[:, uns]
+        tot = float(W.sum())
+        if not len(self.slots) or tot <= 1e-12:
+            return None
+        f = int(rng.choice(W.size, p=W.ravel() / tot))
+        s, j = divmod(f, len(uns))
+        return self.slots[s], uns[j]
+
+
+@torch.no_grad()
+def get_prior(ctx, sol, lam):
+    key = (sol.sig, round(float(lam[0]), 2))
+    cache = ctx.prior_cache
+    if key in cache:
+        return cache[key]
+    if len(cache) > 4000:
+        cache.clear()
+    inst = ctx.inst
+    guide = {kk: [list(s) for s in v] for kk, v in sol.arcs.items()}
+    for kk in all_arcs(sol.routes):
+        guide.setdefault(kk, [])
+    e = ProbeEnv(inst, lam, aug=0, route_guide=sol.routes, arc_guide=guide, guide_free=False)
+    pr = None
+    if e.probes:
+        P = []
+        for s in range(0, len(e.probes), 1024):
+            obs = [p[4] for p in e.probes[s:s + 1024]]
+            logp, _ = ctx.policy(ctx.enc, collate(obs))
+            q = logp[:, :inst.n].exp()
+            P.append((q / q.sum(1, keepdim=True).clamp_min(1e-12)).cpu().numpy())
+        pr = Prior([(p[0], p[1], p[2], p[3]) for p in e.probes], np.concatenate(P))
+    cache[key] = pr
+    return pr
+
+
 def state_to_sol(P, st):
     arcs = {(k, idx): [list(s["seq"]) for s in lst] for k in range(P.num_trucks)
             for idx, lst in enumerate(st.sorties[k]) if lst}
@@ -385,7 +413,6 @@ def state_to_sol(P, st):
 
 
 def polish(st):
-    """Giảm năng lượng giữ nguyên tập nút phục vụ (thứ tự bay + đổi cung). Sửa st tại chỗ."""
     lm.improve_orders(st)
     lm.reposition(st)
     st.refresh()
@@ -419,7 +446,6 @@ def _unserved_st(P, st, reach):
 
 
 def _best_add(st, cands):
-    """Nút chưa phục vụ có tỉ lệ profit / (chi phí năng lượng biên) lớn nhất. Trả (n, ins_opt, new_opt) | None."""
     P = st.P
     best, best_r = None, -1.0
     for n in cands:
@@ -445,7 +471,6 @@ def _apply_add(st, choice):
 
 
 def _best_drop(st):
-    """Nút đang phục vụ mà xóa đi tốn ít profit nhất trên mỗi đơn vị năng lượng tiết kiệm."""
     P = st.P
     best, best_r = None, np.inf
     for k, idx, s in st.all_sorties():
@@ -455,7 +480,7 @@ def _best_drop(st):
             rest = seq[:j] + seq[j + 1:]
             if rest:
                 _, E, _, _ = sortie_metrics(P, rest, a, b, tg)
-                if E > P.theta + 1e-9:                     # lơ lửng lâu hơn -> mất cả sortie
+                if E > P.theta + 1e-9:
                     lost, save = sum(P.profit[x] for x in seq), s["E"]
                 else:
                     lost, save = P.profit[n], s["E"] - E
@@ -470,14 +495,15 @@ def _best_drop(st):
 
 
 def o5_pareto_ladder(ctx, parents, steps=3, n_cand=12):
-    """Mỗi cha -> [cha đã đánh bóng] + tối đa `steps` con chèn dần + tối đa `steps` con xóa dần."""
     P, inst, rng = ctx.inst.P, ctx.inst, ctx.rng
     reach = [int(v) for v, ok in zip(inst.info, inst.reach_info) if ok]
     out = []
+    gp = getattr(ctx, "guide_p", 0.0)
     for par in parents:
         st = build_state(P, par.routes, par.arcs)
         if st is None or not st.feasible:
             continue
+        prior = get_prior(ctx, par, par.lam if par.lam is not None else (0.5, 0.5)) if gp > 0 else None
         polish(st)
         base = state_to_sol(P, st)
         out.append(base)
@@ -488,7 +514,15 @@ def o5_pareto_ladder(ctx, parents, steps=3, n_cand=12):
                 break
             if len(uns) > n_cand:
                 w = np.array([P.profit[n] for n in uns], dtype=float) + 1e-6
-                uns = [int(x) for x in rng.choice(uns, n_cand, replace=False, p=w / w.sum())]
+                if prior is not None and rng.random() < gp:
+                    h = n_cand // 2
+                    a = [int(x) for x in rng.choice(uns, n_cand - h, replace=False, p=w / w.sum())]
+                    rest = [u for u in uns if u not in set(a)]
+                    wp = prior.pref[rest] + 1e-6
+                    b = [int(x) for x in rng.choice(rest, min(h, len(rest)), replace=False, p=wp / wp.sum())]
+                    uns = a + b
+                else:
+                    uns = [int(x) for x in rng.choice(uns, n_cand, replace=False, p=w / w.sum())]
             ch = _best_add(up, uns)
             if ch is None:
                 break
@@ -511,14 +545,11 @@ def o5_pareto_ladder(ctx, parents, steps=3, n_cand=12):
     return out
 
 
-# --------------------------------------------------------------------- giải mã kiểu gen (cho heuristic_init)
 def _reach(inst):
     return [int(v) for v, ok in zip(inst.info, inst.reach_info) if ok]
 
 
 def rebuild(ctx, routes, nodes):
-    """Giải mã kiểu gen như bộ giải mã moo: 2-opt lộ trình -> chèn tham lam theo thứ tự ưu tiên -> đánh bóng
-    (thứ tự bay + đổi cung) -> chèn lần 2 các nút chưa chèn được. Trả Sol khả thi hoặc None."""
     P = ctx.inst.P
     routes = [lm.route_2opt(P, r) for r in routes]
     st = State(P, routes)
@@ -538,9 +569,7 @@ def rebuild(ctx, routes, nodes):
     return state_to_sol(P, st)
 
 
-# --------------------------------------------------------------------- khởi tạo heuristic (như moo init_population)
 def _sweep_routes(ctx):
-    """Chia nút đường cho K xe theo góc quét quanh kho (góc bắt đầu ngẫu nhiên), mỗi xe đi láng giềng gần nhất."""
     P, rng = ctx.inst.P, ctx.rng
     depot = P.nodes[0].coord
     off = rng.uniform(0, 2 * math.pi)
@@ -569,8 +598,6 @@ def _random_routes(ctx):
 
 
 def heuristic_init(ctx, n, greedy_ratio=0.5):
-    """n lời giải: tỉ lệ bật nút trải đều trong [0, 1]; greedy_ratio dùng sweep + NN và nút giá trị/năng lượng cao
-    trước (nhân nhiễu U(0.7, 1.3)), còn lại lộ trình + tập nút ngẫu nhiên."""
     P, rng = ctx.inst.P, ctx.rng
     reach = _reach(ctx.inst)
     out = []

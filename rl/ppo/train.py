@@ -1,37 +1,3 @@
-"""Huấn luyện mạng PPO cho TD-TOP.
-
-Mỗi vòng:
-  1. Lấy `batch_inst` instance từ tập train (sinh bằng data/data.py, seed >= data_seed, không trùng bộ test 42-46).
-  2. Mỗi instance chạy `n_traj` quỹ đạo on-policy, mỗi quỹ đạo một lambda = (w, 1-w), w ~ U(0,1), phép D4 ngẫu nhiên.
-  3. GAE(gamma, gae_lambda) trên phần thưởng dày (tổng có trọng số) của env.py; chuẩn hóa lợi thế THEO TỪNG
-     INSTANCE (--adv-norm instance, mặc định) - instance có thang phần thưởng nhỏ (vd phân bố R: f1 tối đa ~0.2 F1_REF)
-     không bị instance thang lớn (phân bố C) lấn át gradient; --adv-norm batch = cách cũ (chuẩn hóa chung cả batch).
-     Instance lấy theo trọng số kích thước (--size-weights, vd 1 1 1 3 -> ưu tiên L100).
-  4. `epochs` lượt, minibatch `mb` bước (theo từng instance, encoder chạy lại mỗi minibatch):
-        L = -mean min(r A, clip(r, 1-eps, 1+eps) A) + vf_coef * mean (V - R)^2 - c_H * mean H(pi)
-     dừng sớm khi KL xấp xỉ > target_kl. c_H giảm tuyến tính về 0.
-     --baseline group: lợi thế = R(tau) - trung bình nhóm cùng lambda; critic không dùng cho lợi thế nên học trên
-     đặc trưng detach (--vf-detach, mặc định bật theo baseline) -> mất mát giá trị không gây xung đột hướng tối ưu
-     với actor trên thân mạng dùng chung (vấn đề "tug-of-war" mà COLA chỉ ra).
-  5. Mỗi `eval_every` vòng: giải mã tham lam trên tập validation cố định -> HV và UT (expected utility, như COLA)
-     trung bình; best.pt chọn theo HV.
-
-Thành phần lấy từ COLA (Li et al., NeurIPS 2025), mặc định tắt:
-  --mb-mode lambda   mỗi minibatch chỉ chứa quỹ đạo của MỘT sở thích lambda (COLA, Phụ lục D, Bảng 7: tối ưu theo
-                     một sở thích mỗi bước tốt hơn trộn nhiều sở thích).
-  --cor-beta b       COR (Conflict Objective Regularization, Eq. 6-8) chuyển từ critic sang chính sách (critic không
-                     dùng khi baseline nhóm): rho = cos(grad L_PPO(lambda_i), grad L_PPO(lambda_j)) trên tham số sau
-                     encoder; rho < c -> L += b * (c - rho) * KL(pi_old || pi) trên trạng thái của lambda_j
-                     (ước lượng k3 từ hành động đã lấy mẫu; pi_old = chính sách thu thập dữ liệu, thay Q_old).
-  --oadm-coef a      OADM (Objective-agnostic Latent Dynamics Model, Eq. 3): z = ngữ cảnh với lambda bị che
-                     (PPONet.latent), D(z_t, khóa của a_t) dự đoán z_{t+1} (đích cắt gradient, MSE trên vector đã
-                     chuẩn hóa) -> thân mạng dùng chung học biểu diễn động học chung cho mọi sở thích.
-
-Chạy (trong thư mục rl):
-    python ppo/train.py
-    python ppo/train.py --iters 500 --sizes S10 S20 S30 L100 --out outputs/ppo/checkpoints
-"""
-
 import sys
 from pathlib import Path
 
@@ -54,12 +20,7 @@ from . import model as _m
 from .model import PPONet, collate, encode_instance, rollout
 
 
-# ====================================================================
-# Thu thập + GAE
-# ====================================================================
 def collect(net, inst, n_traj, rng, group=1):
-    """group > 1: n_traj // group giá trị lambda, mỗi lambda chạy `group` quỹ đạo với các phép D4 khác nhau
-    (dùng cho baseline nhóm kiểu POMO). env.gid = chỉ số nhóm."""
     if group <= 1:
         w = rng.uniform(0.0, 1.0, size=n_traj)
         envs = [Env(inst, (wi, 1.0 - wi), aug=int(rng.integers(N_AUG))) for wi in w]
@@ -78,8 +39,6 @@ def collect(net, inst, n_traj, rng, group=1):
 
 
 def group_adv(envs):
-    """Baseline nhóm: mọi bước của quỹ đạo nhận lợi thế R(tau) - trung bình R của nhóm cùng lambda.
-    `ret` (mục tiêu của critic) giữ nguyên từ GAE."""
     tot = {}
     for e in envs:
         tot.setdefault(e.gid, []).append(sum(s["r"] for s in e.traj))
@@ -91,7 +50,6 @@ def group_adv(envs):
 
 
 def gae(envs, gamma, lam):
-    """Gắn adv / ret cho từng bước của mỗi quỹ đạo (V(s_T) = 0 ở trạng thái kết thúc)."""
     for e in envs:
         nxt_v, last = 0.0, 0.0
         for s in reversed(e.traj):
@@ -109,7 +67,7 @@ def pack(inst, envs):
     dev = _m.DEVICE
     f = lambda k: torch.tensor([s[k] for s in steps], dtype=torch.float32, device=dev)
     gid, nxt, i0 = [], [], 0
-    for e in envs:                      # nhóm lambda của mỗi bước + chỉ số bước quyết định kế tiếp (-1: hết quỹ đạo)
+    for e in envs:
         L = len(e.traj)
         gid += [getattr(e, "gid", 0)] * L
         nxt += list(range(i0 + 1, i0 + L)) + ([-1] if L else [])
@@ -124,7 +82,6 @@ def sub(bt, idx):
 
 
 class Transition(nn.Module):
-    """Mô hình chuyển trạng thái tiềm ẩn của OADM: D(z_t, k_{a_t}) -> z_{t+1}. Chỉ dùng khi huấn luyện."""
 
     def __init__(self, d, h=256):
         super().__init__()
@@ -135,14 +92,11 @@ class Transition(nn.Module):
 
 
 def head_params(net):
-    """Tham số sau encoder (ngữ cảnh, glimpse, con trỏ, adapter): nơi đo độ cứng của COR."""
     skip = ("inp.", "enc.", "enc_norm.", "value.")
     return [p for n, p in net.named_parameters() if p.requires_grad and not n.startswith(skip)]
 
 
 def minibatches(d, args, rng):
-    """mb_mode mixed: hoán vị ngẫu nhiên mọi bước; lambda: mỗi minibatch chỉ một nhóm lambda (COLA).
-    -> list (chỉ số nhóm | None, idx)."""
     dev = _m.DEVICE
     if args.mb_mode == "lambda":
         out = []
@@ -164,8 +118,6 @@ def surrogate(net, H, d, idx, args, detach_v=True):
 
 
 def cor_term(net, H, d, g, pol, args, rng, st):
-    """COR (COLA Eq. 6-8) trên chính sách: đo độ cứng giữa sở thích của minibatch hiện tại và một sở thích khác
-    lambda_j cùng instance; xung đột (rho < c) -> phạt KL(pi_old || pi) trên trạng thái của lambda_j."""
     groups = np.unique(d["gid"])
     if g is None:
         return None
@@ -188,14 +140,13 @@ def cor_term(net, H, d, g, pol, args, rng, st):
     w = max(args.cor_c - rho, 0.0)
     if w <= 0:
         return None
-    kl = ((ratio_j - 1.0) - (lpa_j - d["old_lp"][jdx])).mean()      # k3: KL(pi_old || pi), >= 0
+    kl = ((ratio_j - 1.0) - (lpa_j - d["old_lp"][jdx])).mean()
     st["n_cor"] += 1
     st["cor_kl"] += float(kl.detach())
     return args.cor_beta * w * kl
 
 
 def oadm_term(net, trans, H, d, idx):
-    """OADM (COLA Eq. 3): || norm(D(z_t, k_{a_t})) - norm(sg z_{t+1}) ||^2 trên các bước có bước kế tiếp."""
     nx = d["nxt"][idx]
     ok = nx >= 0
     if not bool(ok.any()):
@@ -209,15 +160,12 @@ def oadm_term(net, trans, H, d, idx):
     return (F.normalize(pred, dim=-1) - F.normalize(zt, dim=-1)).pow(2).sum(-1).mean()
 
 
-# ====================================================================
-# Cập nhật PPO
-# ====================================================================
 def ppo_update(net, opt, data, args, c_h, rng, trans=None):
     st = {"pol": 0.0, "vloss": 0.0, "ent": 0.0, "kl": 0.0, "clip": 0.0, "gnorm": 0.0, "ep": 0,
           "rho": 0.0, "n_rho": 0, "n_cor": 0, "cor_kl": 0.0, "oadm": 0.0, "n_oadm": 0}
     n_mb = 0
     params = list(net.parameters()) + (list(trans.parameters()) if trans is not None else [])
-    for ep in range(args.epochs):
+    for _ in range(args.epochs):
         kl_sum, cnt = 0.0, 0
         for di in rng.permutation(len(data)):
             d = data[di]
@@ -267,14 +215,8 @@ def ppo_update(net, opt, data, args, c_h, rng, trans=None):
     return st
 
 
-# ====================================================================
-# Đánh giá: HV của giải mã tham lam trên tập validation
-# ====================================================================
 @torch.no_grad()
 def evaluate(net, val, M=10):
-    """-> (HV, UT) trung bình trên tập validation.
-    UT (expected utility, như COLA): UT = E_lambda[ max_{r in R} lambda^T r ], r = (f1/F1_REF, -f2/F2_REF) của tập lời
-    giải tham lam R. HV có thể vẫn cao nhờ đa dạng D4 dù mạng bỏ qua lambda; UT bổ sung góc nhìn theo sở thích."""
     Lam = das_dennis(M)
     hvs, uts = [], []
     for inst in val:
@@ -285,14 +227,11 @@ def evaluate(net, val, M=10):
         pts = [P.normalize(*e.objectives()) for e in envs if e.feasible]
         hvs.append(hv_norm(nondominated(pts, key=lambda p: p)))
         if pts:
-            R = np.array([(1.0 - o1, -o2) for o1, o2 in pts])           # vector lợi ích (cực đại)
+            R = np.array([(1.0 - o1, -o2) for o1, o2 in pts])
             uts.append(float((Lam @ R.T).max(1).mean()))
     return float(np.mean(hvs)), float(np.mean(uts)) if uts else 0.0
 
 
-# ====================================================================
-# Vòng huấn luyện
-# ====================================================================
 def build_parser():
     p = argparse.ArgumentParser(description="PPO độc lập cho TD-TOP (mục ppo.train trong rl/config.yaml)")
     p.add_argument("--config", type=str, default=None)
@@ -337,11 +276,11 @@ def build_parser():
     p.add_argument("--group", type=int, help="số quỹ đạo (phép D4 khác nhau) mỗi lambda khi --baseline group")
     p.add_argument("--val-count", type=int, help="số instance validation mỗi (kích thước, phân bố)")
     p.add_argument("--mb-mode", choices=["mixed", "lambda"],
-                   help="mixed = minibatch trộn mọi lambda; lambda = mỗi minibatch một sở thích (COLA)")
-    p.add_argument("--cor-beta", type=float, help="COR (COLA) trên chính sách: trọng số beta; 0 = tắt")
+                   help="mixed = minibatch trộn mọi lambda; lambda = mỗi minibatch một sở thích")
+    p.add_argument("--cor-beta", type=float, help="COR trên chính sách: trọng số beta; 0 = tắt")
     p.add_argument("--cor-c", type=float, help="COR: ngưỡng xung đột c (độ cứng rho < c -> điều chuẩn)")
     p.add_argument("--cor-mb", type=int, help="COR: số bước tối đa của lambda_j mỗi lần đo")
-    p.add_argument("--oadm-coef", type=float, help="OADM (COLA): trọng số mất mát động học tiềm ẩn; 0 = tắt")
+    p.add_argument("--oadm-coef", type=float, help="OADM: trọng số mất mát động học tiềm ẩn; 0 = tắt")
     p.add_argument("--vf-detach", action=argparse.BooleanOptionalAction,
                    help="critic học trên đặc trưng detach (không kéo thân mạng chung). Mặc định: bật khi "
                         "--baseline group (critic không dùng cho lợi thế), tắt khi --baseline gae")
@@ -390,7 +329,7 @@ def main(argv=None):
     else:
         net = PPONet(d=args.d, layers=args.layers, heads=args.heads, ffn=args.ffn)
     net.to(dev)
-    Env.INSERT = bool(args.insert)          # sau PPONet.load (load đặt theo checkpoint khởi tạo)
+    Env.INSERT = bool(args.insert)
     by_size = {sz: [f for f in train_files if Path(f).parent.name == f"N{sz[1:]}" and Path(f).parent.parent.name == sz[0]]
                for sz in args.sizes}
     sw = np.array(args.size_weights if args.size_weights else [1.0] * len(args.sizes), dtype=float)
@@ -412,7 +351,7 @@ def main(argv=None):
             ck0 = torch.load(args.init, map_location="cpu", weights_only=False)
             if ck0.get("oadm"):
                 trans.load_state_dict(ck0["oadm"])
-    print(f"COLA: mb_mode={args.mb_mode} cor_beta={args.cor_beta} cor_c={args.cor_c} oadm_coef={args.oadm_coef}",
+    print(f"mb_mode={args.mb_mode} cor_beta={args.cor_beta} cor_c={args.cor_c} oadm_coef={args.oadm_coef}",
           flush=True)
     opt = torch.optim.Adam(list(net.parameters()) + (list(trans.parameters()) if trans is not None else []),
                            lr=args.lr)

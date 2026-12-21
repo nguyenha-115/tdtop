@@ -1,11 +1,3 @@
-"""Chạy các thuật toán của moo với nhiều seed, ghi vào moo/result_seeds/s<seed>/<algo>/<sub>/<file>.json.
-
-Không sửa code moo và không chạm vào moo/result: mỗi lượt là một tiến trình con gọi utils.main()
-sau khi đổi utils.RESULT_ROOT sang thư mục seed. Tham số giữ mặc định của moo (pop 100, gen 100),
-giống các kết quả seed 42 trong moo/result.
-
-    python rl/exp_moo_seeds.py --algo nsga2 pfgmoea --seeds 42 43 44 45 46 --workers 2
-"""
 import argparse
 import os
 import subprocess
@@ -44,14 +36,13 @@ def run_one(algo, seed, sub, f):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("--algo", nargs="+", default=["nsga2", "pfgmoea"])
     ap.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44, 45, 46])
     ap.add_argument("--subfolders", nargs="+", default=SUBFOLDERS)
     ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
 
-    # L trước S để cân tải
     jobs = [(al, sd, s, f) for sd in a.seeds for al in a.algo
             for s in sorted(a.subfolders, key=lambda s: s[0] != "L")
             for f in sorted((DATA / s).glob("*.json"))]

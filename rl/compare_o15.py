@@ -1,25 +1,3 @@
-"""So sánh phương pháp đề xuất PPOPS với các thuật toán moo: bảng HV theo phân bố + hình hội tụ HV.
-
-Hai nguồn dữ liệu:
-  * mặc định (1 seed): PPOPS = rl/outputs/compare/ppoA2_o15, moo = moo/result/<algo>
-        python rl/compare_o15.py
-  * --seeds-dir (nhiều seed, do rl/exp_seeds5.py tạo): <dir>/<phương pháp>/s<seed>/<sub>/<file>.json
-        python rl/compare_o15.py --seeds-dir rl/outputs/seeds5
-
-Chọn bộ dữ liệu:
-    --subfolder L/N100 L/N200        nhóm cụ thể; "L" hoặc "S" 
-    --dist C RC                      chỉ các phân bố này
-    --filename L042_N100_C_R3        chỉ các instance này (một instance -> không lấy trung bình qua instance)
-    --moo nsga2 pfgmoea              chỉ các thuật toán moo này (phương pháp đề xuất luôn có)
-    --tag ten_rieng                  hậu tố tên file đầu ra
-
-Đầu ra (rl/outputs/figs/ hoặc <seeds-dir>/figs/):
-    compare_o15_hv_<tag>.png   : HV trung bình theo thế hệ, mỗi ô một kích thước
-    compare_o15_dist_<tag>.csv : cùng số liệu dạng bảng dài
-Dải màu / std:
-  * nhiều seed: std giữa các seed (của HV trung bình qua các instance)
-  * 1 seed: std trong cùng instance (Cousineau-Morey), bỏ mức HV riêng của từng instance
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -32,8 +10,6 @@ from plot_hv import MOO_ROOT, OUT_ROOT, RL_ROOT, ROOT, moo_curve, rl_curve
 DATA_ROOT = ROOT / "data" / "data"
 
 PROPOSED_LABEL = "PPOPS (proposed)"
-# phương pháp đề xuất PPOPS = PPO + NSGA-II, toán tử O1-O5 (rl/ppo/nsga2.py):
-# seed 42 ở rl/outputs/compare/ppoA2_o15, nhiều seed ở <seeds-dir>/ppo_o15
 PROPOSED_DIRS = {"ppoA2_o15", "ppo_o15"}
 PROPOSED_SEED42 = "ppoA2_o15"
 MOO_ORDER = ["nsga2", "nsga3", "moead", "mode", "mopso", "pfgmoea"]
@@ -43,11 +19,10 @@ DISTS = ["C", "R", "RC"]
 
 
 def dist_of(name: str) -> str:
-    return name.split("_")[2]            # L042_N100_RC_R3.json -> RC
+    return name.split("_")[2]
 
 
 def methods_for(sub, moo_algos, seeds_dir=None):
-    """[(nhãn, reader, [thư mục mỗi seed])]: các thuật toán moo rồi tới phương pháp đề xuất."""
     out = []
     if seeds_dir is None:
         for a in moo_algos:
@@ -65,7 +40,6 @@ def methods_for(sub, moo_algos, seeds_dir=None):
     found = {m: v for m, v in found.items() if v}
     if not found:
         return out
-    # chỉ dùng các seed mà mọi phương pháp đều đủ instance (ghép theo tên seed, không theo thứ tự)
     full = max(len(list(d.glob("*.json"))) for v in found.values() for d in v.values())
     seeds = sorted(set.intersection(*[{s for s, d in v.items() if len(list(d.glob("*.json"))) == full}
                                       for v in found.values()]))
@@ -81,13 +55,11 @@ def methods_for(sub, moo_algos, seeds_dir=None):
 
 
 def on_grid(x, y, grid):
-    """Giá trị HV tại các thế hệ của lưới (giữ giá trị gần nhất trước đó; instance đã dừng giữ HV cuối)."""
     idx = np.clip(np.searchsorted(x, grid, side="right") - 1, 0, len(y) - 1)
     return y[idx]
 
 
 def expand_subfolders(subs):
-    """'L' -> ['L/N100', 'L/N200', ...] theo thư mục dữ liệu; nhóm đã chứa .json giữ nguyên. Sắp N10 < N20 < N100."""
     out = []
     for s in subs:
         s = s.strip("/\\").replace("\\", "/")
@@ -102,7 +74,6 @@ def expand_subfolders(subs):
 
 
 def keep_instance(name, dists=None, filenames=None):
-    """Lọc instance theo phân bố (C / R / RC) và / hoặc tên file (có hoặc không có .json)."""
     if dists and dist_of(name) not in dists:
         return False
     if filenames and name not in filenames and Path(name).stem not in filenames:
@@ -111,8 +82,6 @@ def keep_instance(name, dists=None, filenames=None):
 
 
 def load_sub(sub, moo_algos, seeds_dir=None, dists=None, filenames=None):
-    """-> (tên instance chung, {nhãn: {"curves": (S, n, G), "final": (S, n)}}).
-    Chỉ lấy instance có ở mọi seed của mọi phương pháp (và qua bộ lọc dists / filenames)."""
     methods = methods_for(sub, moo_algos, seeds_dir)
     if not methods:
         return [], {}
@@ -141,47 +110,27 @@ def build_table(all_data):
             if not mask.any():
                 continue
             for label, v in data.items():
-                F = v["final"][:, mask]                       # (S, n_d)
-                if F.shape[0] > 1:                            # std giữa các seed của HV trung bình
+                F = v["final"][:, mask]
+                if F.shape[0] > 1:
                     per_seed = np.nanmean(F, axis=1)
                     mean, std = per_seed.mean(), per_seed.std()
-                else:                                         # 1 seed: std giữa các instance
+                else:
                     mean, std = np.nanmean(F), np.nanstd(F)
                 rows.append({"size": sub, "dist": d, "method": label, "n": int(mask.sum()),
                              "seeds": F.shape[0], "mean": float(mean), "std": float(std)})
     return pd.DataFrame(rows)
 
 
-def to_markdown(df):
-    methods = list(dict.fromkeys(df["method"]))
-    lines = ["| Kích thước | Phân bố | " + " | ".join(methods) + " |",
-             "|---|---|" + "---|" * len(methods)]
-    for (sub, d), g in df.groupby(["size", "dist"], sort=False):
-        g = g.set_index("method")
-        best = g["mean"].idxmax()
-        cells = []
-        for m in methods:
-            if m not in g.index:
-                cells.append("-")
-                continue
-            s = f"{g.at[m, 'mean']:.4f} ± {g.at[m, 'std']:.4f}"
-            cells.append(f"**{s}**" if m == best else s)
-        lines.append(f"| {sub} | {d} (n={int(g['n'].iloc[0])}) | " + " | ".join(cells) + " |")
-    return "\n".join(lines)
-
-
 def bands(data):
-    """{nhãn: (mean, std)} theo thế hệ."""
     G = min(v["curves"].shape[2] for v in data.values())
     S = min(v["curves"].shape[0] for v in data.values())
     out = {}
     if S > 1:
         for lb, v in data.items():
-            per_seed = v["curves"][:, :, :G].mean(axis=1)          # (S, G)
+            per_seed = v["curves"][:, :, :G].mean(axis=1)
             out[lb] = (per_seed.mean(axis=0), per_seed.std(axis=0))
         return out
-    # 1 seed: Cousineau-Morey - bỏ mức HV riêng của từng instance (trung bình qua các phương pháp)
-    inst = np.mean([v["curves"][0, :, :G] for v in data.values()], axis=0)    # (n, G)
+    inst = np.mean([v["curves"][0, :, :G] for v in data.values()], axis=0)
     k = len(data)
     corr = np.sqrt(k / (k - 1)) if k > 1 else 1.0
     for lb, v in data.items():
@@ -222,7 +171,7 @@ def plot(all_data, out_path: Path, ystep=0.0, dists=None, max_cols=3):
             ax.plot(x, mean, color=color[lb], lw=2.6 if prop else 2.0, label=lb, zorder=3 if prop else 2)
             ax.fill_between(x, mean - std, mean + std, color=color[lb], alpha=0.18, lw=0)
             lo_y, hi_y = min(lo_y, (mean - std).min()), max(hi_y, (mean + std).max())
-        if ystep:   # trục y chia đều theo ystep, giới hạn làm tròn ra bội số của ystep
+        if ystep:
             from matplotlib.ticker import MultipleLocator
             ax.yaxis.set_major_locator(MultipleLocator(ystep))
             ax.set_ylim(np.floor(lo_y / ystep - 1e-9) * ystep, np.ceil(hi_y / ystep + 1e-9) * ystep)
@@ -276,7 +225,6 @@ def main(argv=None):
                                + (["".join(args.dist)] if args.dist else [])
                                + ([Path(f).stem for f in args.filename][:3] if args.filename else []))
     df = build_table(all_data)
-    md = to_markdown(df)
     out_root.mkdir(parents=True, exist_ok=True)
     df.to_csv(out_root / f"compare_o15_dist_{tag}.csv", index=False)
     png = out_root / f"compare_o15_hv_{tag}.png"

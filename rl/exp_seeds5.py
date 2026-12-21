@@ -1,14 +1,3 @@
-"""Thí nghiệm 5 seed: PPO+O15 (khởi tạo kiểu moo, --no-init-net) và các thuật toán moo, trên L/N100, L/N200.
-
-Mọi kết quả nằm riêng trong rl/outputs/seeds5/ (không chạm moo/result, moo/result_seeds, rl/outputs/compare):
-    rl/outputs/seeds5/<phương pháp>/s<seed>/<sub>/<file>.json      (moo: định dạng moo; ppo_o15: định dạng rl)
-    rl/outputs/seeds5/logs/<phương pháp>/s<seed>/<sub>/<file>.log
-File đã có thì bỏ qua -> dừng giữa chừng rồi chạy lại đúng lệnh cũ là chạy tiếp.
-
-    python rl/exp_seeds5.py --workers 6
-    python rl/exp_seeds5.py --methods ppo_o15 --subfolders L/N100
-Vẽ / bảng: python rl/compare_o15.py --seeds-dir rl/outputs/seeds5
-"""
 import argparse
 import os
 import subprocess
@@ -42,7 +31,6 @@ def run_one(method, seed, sub, f):
                "--subfolder", sub, "--filename", f.name, "--out", str(root)]
         cwd = ROOT
     else:
-        # utils.main ghi vào RESULT_ROOT/<algo>/<sub>/<file>: dùng thư mục tạm rồi đổi chỗ cho đúng cấu trúc
         tmp = OUT / "_tmp" / method / f"s{seed}"
         cmd = [sys.executable, "-c", MOO_CODE, str(tmp), "--algo", method, "--seed", str(seed),
                "--subfolder", sub, "--filename", f.name]
@@ -62,14 +50,13 @@ def run_one(method, seed, sub, f):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("--methods", nargs="+", default=[PPO] + MOO_ALGOS)
     ap.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44, 45, 46])
     ap.add_argument("--subfolders", nargs="+", default=["L/N100", "L/N200"])
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
 
-    # việc nặng trước (N200, PPO) để cân tải giữa các tiến trình
     def weight(j):
         m, _, s, _ = j
         return (-int(s.split("N")[-1]), m != PPO)

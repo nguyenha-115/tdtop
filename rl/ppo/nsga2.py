@@ -1,23 +1,3 @@
-"""PPOPS (phương pháp đề xuất) - NSGA-II + PPO: mạng PPO đã huấn luyện (cố định) làm toán tử O1-O3, cộng tìm kiếm
-cục bộ O4/O5. Cấu hình đề xuất = mặc định (--ops O1 O2 O3 O4 O5); kết quả seed 42: rl/outputs/compare/ppoA2_o15.
-(Chuyển từ bản dùng chung với mạng POMO cũ - nay đã xóa; thuật toán giữ nguyên.)
-
-Chạy:
-    python -m rl.ppo.nsga2 --subfolder S/N10
-    python -m rl.ppo.nsga2 --subfolder S/N10 --filename S042_N10_R_R3.json --ckpt rl/outputs/ppo/checkpoints/best.pt
-Tham số mặc định ở mục `ppo.nsga2` của rl/config.yaml; dòng lệnh ghi đè.
-
-Phần tham khảo PFG-MOEA (moo/moo_algorithm/pfg_moea.py), khung vẫn là NSGA-II (chọn lọc môi trường rank + crowding):
-    --mating pfg     chọn cha cho O2-O5 theo lưới mặt Pareto (GK ô mỗi mục tiêu): cha lấy đều theo ô, cặp O3 ở hai ô
-                     kề nhau, lambda con = trung bình lambda hai cha        (--mating tournament = giải đấu NSGA-II)
-    --pls            O4 = tìm kiếm cục bộ Pareto: thêm phép đổi nút vào/ra, nhận bước trội, mọi lời giải trung gian
-                     vào được archive là con (lấp khoảng trống của mặt)
-    --o4-archive p   tỉ lệ cha O4 lấy từ archive (= mặt hiện tại) theo lưới PFG
-Baseline/ablation:
-    --ckpt none --ops O3 O4      NSGA-II không dùng mạng học (PPONet khởi tạo ngẫu nhiên, chỉ O3, O4)
-    --ops O1 --gen 1             chính sách thuần (chỉ lấy mẫu O1, không tiến hóa)
-"""
-
 import sys
 from pathlib import Path
 
@@ -38,16 +18,13 @@ from .env import Env
 from .model import PPONet
 from .sol import assign_lambda, build_state, crowding, hv2d, nd_mask, nd_sort
 
-HV_REF = (1.0, 1.0)   # cùng thang với moo (file cũ trước đây dùng (1.1, 1.1), không có trường "hv_ref")
+HV_REF = (1.0, 1.0)
 
 
-# ====================================================================
-# Archive không giới hạn (Mệnh đề 6: HV đơn điệu)
-# ====================================================================
 class Archive:
     def __init__(self):
         self.sols = []
-        self._F = None          # nhớ đệm objs() (would_enter được gọi rất nhiều giữa hai lần add)
+        self._F = None
 
     def objs(self):
         if self._F is None:
@@ -55,7 +32,6 @@ class Archive:
         return self._F
 
     def would_enter(self, s):
-        """s có không bị trội (và không trùng điểm) bởi archive hiện tại không."""
         F = self.objs()
         if len(F) == 0:
             return True
@@ -81,9 +57,6 @@ class Archive:
         return hv2d(self.objs(), HV_REF)
 
 
-# ====================================================================
-# NSGA-II
-# ====================================================================
 def rank_crowd(pop):
     F = np.array([s.obj for s in pop])
     for r, idx in enumerate(nd_sort(F)):
@@ -114,12 +87,6 @@ def tournament(pop, rng):
 
 
 class PFGMating:
-    """Chọn cha theo lưới mặt Pareto của PFG-MOEA (moo/moo_algorithm/pfg_moea.py: Generation_PFG).
-    Mỗi mục tiêu j chia [knee_j - sigma, nadir_j + sigma] thành GK ô; ô của cá thể theo tọa độ thứ j.
-      pick(): chọn mục tiêu ngẫu nhiên, một ô không rỗng đều nhau, rồi giải đấu trong ô
-              -> cha phủ đều dọc mặt (tournament toàn cục dồn về vùng có crowding lớn ở hai đầu)
-      pair(): như PFG-MOEA, cặp cha ở hai ô KỀ NHAU (i, i+1) theo cùng một mục tiêu -> con nằm giữa hai cha
-    """
 
     def __init__(self, pop, rng, GK=10, sigma=0.01):
         self.pop, self.rng = pop, rng
@@ -152,7 +119,6 @@ class PFGMating:
 
 
 def mid_lam(a, b, ctx):
-    """lambda của con O3 = trung bình lambda hai cha (con nằm giữa hai cha trên mặt)."""
     if a.lam is None or b.lam is None:
         return a.lam if a.lam is not None else (b.lam if b.lam is not None else ctx.random_lam())
     w = 0.5 * (float(a.lam[0]) + float(b.lam[0]))
@@ -160,7 +126,6 @@ def mid_lam(a, b, ctx):
 
 
 class OperatorSelector:
-    """Chọn toán tử thích nghi theo tỉ lệ sinh con vào được archive (có decay)."""
 
     def __init__(self, names, floor=0.05):
         self.names, self.floor = list(names), floor
@@ -183,9 +148,6 @@ class OperatorSelector:
             self.tot[o] = 2.0 + (self.tot[o] - 2.0) * f
 
 
-# ====================================================================
-# Khởi tạo / sinh con
-# ====================================================================
 def init_population(ctx, n_pop, Lam, max_rounds=6):
     rng = ctx.rng
     pop, sigs = [], set()
@@ -205,7 +167,6 @@ def init_population(ctx, n_pop, Lam, max_rounds=6):
 
 
 def targeted_lams(ctx, archive, n, Lam):
-    """O1 nhắm vào vùng thưa: chọn điểm archive có crowding lớn, dùng lambda của nó (cộng nhiễu nhẹ)."""
     rng = ctx.rng
     if len(archive.sols) < 3:
         return Lam[rng.integers(len(Lam), size=n)]
@@ -250,14 +211,13 @@ def make_children(ctx, pop, archive, counts, args, Lam):
         for s in ops.o3_route_crossover(ctx, pairs, lams):
             s.op = "O3"
             kids.append(s)
-    apick = pick      # O4 trên archive (= mặt Pareto hiện tại) theo lưới PFG: tìm kiếm cục bộ Pareto phủ đều mặt
+    apick = pick
     if args.mating == "pfg" and args.o4_archive > 0 and len(archive.sols) >= 3:
         amt = PFGMating(archive.sols, rng, args.GK, args.sigma)
         apick = lambda: amt.pick() if rng.random() < args.o4_archive else pick()
     top = max(archive.sols, key=lambda s: s.f1) if archive.sols else None
     for _ in range(counts.get("O4", 0)):
         if top is not None and rng.random() < args.o4_extreme:
-            # tăng cường đầu f1 lớn của mặt (lưới PFG không ưu tiên điểm biên như crowding của NSGA-II)
             p, lam = top, (0.99, 0.01)
         else:
             p = apick()
@@ -266,7 +226,7 @@ def make_children(ctx, pop, archive, counts, args, Lam):
                                      args.o4_route):
             s.lam, s.op = lam, "O4"
             kids.append(s)
-    if args.polish > 0:   # đánh bóng con do mạng sinh ra (O1-O3)
+    if args.polish > 0:
         idx = [i for i, k in enumerate(kids) if k.op in ("O1", "O2", "O3") and rng.random() < args.polish]
         for i, s in zip(idx, ops.polish_sols(ctx, [kids[i] for i in idx])):
             kids[i] = s
@@ -279,8 +239,6 @@ def make_children(ctx, pop, archive, counts, args, Lam):
 
 
 def sparse_parents(ctx, archive, pop, n, pick=None):
-    """Cha cho O5: nửa từ archive theo crowding (vùng thưa của mặt Pareto), nửa từ quần thể (pick: lưới PFG
-    hoặc giải đấu)."""
     rng = ctx.rng
     pick = pick or (lambda: tournament(pop, rng))
     out = [pick() for _ in range(n - n // 2)]
@@ -292,9 +250,6 @@ def sparse_parents(ctx, archive, pop, n, pick=None):
     return out
 
 
-# ====================================================================
-# Thuật toán tổng thể
-# ====================================================================
 def run(inst, policy, args, log=print):
     P = inst.P
     rng = np.random.default_rng(args.seed)
@@ -302,12 +257,11 @@ def run(inst, policy, args, log=print):
     policy.eval()
     t0 = time.time()
     ctx = ops.Ctx(inst, policy, rng, Lam, 1 if args.no_aug else N_AUG, args.scalar)
+    ctx.guide_p = args.guide
 
-    # --no-init-net: quần thể đầu chỉ từ khởi tạo heuristic kiểu moo (cùng điểm xuất phát với moo), mạng chỉ dùng
-    # trong các toán tử O1-O5
     pop = init_population(ctx, args.pop, Lam) if getattr(args, "init_net", True) else []
-    archive = Archive()     # archive dẫn hướng của NSGA-II + RL (dùng cho O1, O5, tín dụng toán tử)
-    if args.init_heur:      # khởi tạo heuristic kiểu moo bổ sung cho quần thể đầu
+    archive = Archive()
+    if args.init_heur:
         sigs0 = {s.sig for s in pop}
         heur = [s for s in ops.heuristic_init(ctx, args.pop) if s.feasible and s.sig not in sigs0]
         archive.add(heur)
@@ -327,7 +281,6 @@ def run(inst, policy, args, log=print):
         if args.time_limit and time.time() - t0 > args.time_limit:
             log("hết thời gian")
             break
-        # gán lambda cho quần thể theo archive (Mục 6.2) - dùng cho O2/O3/O4
         Fp = np.array([[s.f1, s.f2] for s in pop])
         Fa = np.array([[s.f1, s.f2] for s in archive.sols])
         for s, l in zip(pop, assign_lambda(P, Fp, Fa, Lam, args.scalar)):
@@ -341,7 +294,6 @@ def run(inst, policy, args, log=print):
             if k.sig not in sigs:
                 sigs.add(k.sig)
                 uniq.append(k)
-        # tín dụng toán tử: con vào được archive
         sel_n = {o: 0 for o in sel_ops}
         sel_ok = {o: 0 for o in sel_ops}
         for k in uniq:
@@ -363,11 +315,7 @@ def run(inst, policy, args, log=print):
     return out, hist, time.time() - t0
 
 
-# ====================================================================
-# CLI
-# ====================================================================
 def build_parser():
-    """Mặc định lấy từ rl/config.yaml (mục `ppo.nsga2`); dòng lệnh ghi đè."""
     p = argparse.ArgumentParser(description="NSGA-II + PPO cho TD-TOP")
     p.add_argument("--config", type=str, default=None, help="file yaml (mặc định rl/config.yaml)")
     p.add_argument("--filename", type=str, help="vd: S042_N10_R_R3.json")
@@ -400,6 +348,8 @@ def build_parser():
                    help="bổ sung quần thể đầu bằng khởi tạo heuristic kiểu moo (sweep + NN / ngẫu nhiên)")
     p.add_argument("--init-net", action=argparse.BooleanOptionalAction,
                    help="sinh quần thể đầu bằng mạng (O1); --no-init-net = chỉ khởi tạo heuristic kiểu moo")
+    p.add_argument("--guide", type=float,
+                   help="hướng A: xác suất O4/O5 dùng tri thức của mạng (chọn nút / vị trí theo xác suất mạng); 0 = tắt")
     p.add_argument("--seed", type=int)
     p.add_argument("--time-limit", type=float)
     p.add_argument("--log-every", type=int)
@@ -407,14 +357,13 @@ def build_parser():
     p.set_defaults(data_root=str(DATA_ROOT), ckpt=str(RL_DIR / "outputs/ppo/checkpoints/best.pt"), pop=100, gen=100, M=100,
                    ops=list(ops.OPS), rho=[0.2, 0.4], ls_steps=20, scalar="weighted", polish=0.5, o5_steps=3,
                    mating="pfg", GK=10, sigma=0.01, pls=True, o4_archive=0.5, o2_route=0.3, o4_route=0.3,
-                   o4_extreme=0.1, init_heur=True, init_net=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
+                   o4_extreme=0.1, guide=0.0, init_heur=True, init_net=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
     cfg_path = sys.argv[sys.argv.index("--config") + 1] if "--config" in sys.argv else None
     p.set_defaults(**load_config("nsga2", cfg_path))
     return p
 
 
 def load_policy(args):
-    """Mạng PPO từ checkpoint; 'none' = PPONet khởi tạo ngẫu nhiên (seed cố định, dựng sortie bằng chèn rẻ nhất)."""
     if str(args.ckpt).lower() == "none":
         torch.manual_seed(args.seed)
         Env.INSERT = True
@@ -439,7 +388,7 @@ def solution_record(P, s):
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    args = build_parser().parse_args(argv)     # mặc định / config: tuyệt đối; dòng lệnh: tính từ thư mục hiện tại
+    args = build_parser().parse_args(argv)
     args.out = str(Path(args.out).resolve())
     if str(args.ckpt).lower() != "none":
         args.ckpt = str(Path(args.ckpt).resolve())
@@ -462,6 +411,7 @@ def main(argv=None):
         print(f"-> {len(front)} điểm Pareto, HV={archive.hv():.4f}, thời gian {el:.1f}s, lỗi verify={errs}", flush=True)
         res = {"instance": f.name, "mode": "offline", "ckpt": str(args.ckpt), "ops": args.ops,
                "init_heur": bool(args.init_heur), "init_net": bool(args.init_net), "mating": args.mating,
+               "guide": args.guide,
                "pop": args.pop, "seed": args.seed,
                "time": el, "hv": archive.hv(), "hv_ref": list(HV_REF),
                "verify_errors": errs, "history": [{"gen": g, "hv": h, "archive": a, "t": t} for g, h, a, t in hist],

@@ -1,95 +1,84 @@
 ppo:
   train:
-    # dữ liệu: sinh bằng data/data.py, seed >= data_seed (không trùng bộ test seed 42-46)
-    data_dir: ppo/data          # train/ (count instance / cỡ / phân bố) + val/ (1 instance / cỡ / phân bố)
+    data_dir: ppo/data
     sizes: [S10, S20, S30, L100, L200, L300]
     count: 10
     data_seed: 1000
 
-    # thu thập
     iters: 500
-    device: cuda                # auto | cpu | cuda (mạng + cập nhật PPO trên GPU; env vẫn trên CPU)
-    batch_inst: 4               # số instance mỗi vòng
-    n_traj: 32                  # số quỹ đạo mỗi instance (mỗi quỹ đạo một lambda ~ U, phép D4 ngẫu nhiên)
+    device: cuda
+    batch_inst: 4
+    n_traj: 32
 
-    # PPO
     lr: 0.0001
-    epochs: 4                   # số lượt tối ưu trên mỗi batch
-    mb: 512                     # số bước mỗi minibatch
-    clip: 0.2                   # epsilon cắt tỉ lệ pi/pi_old
-    vclip: 0.0                  # cắt V quanh V_old (0 = tắt)
+    epochs: 4
+    mb: 512
+    clip: 0.2
+    vclip: 0.0
     vf_coef: 0.5
-    ent: 0.01                   # hệ số entropy ban đầu (giảm tuyến tính về ent_min)
-    ent_min: 0.003              # sàn của hệ số entropy
-    lr_sched: cos               # const | cos (cosine giảm về lr * lr_min)
+    ent: 0.01
+    ent_min: 0.003
+    lr_sched: cos
     lr_min: 0.1
-    baseline: group             # gae = lợi thế GAE từ critic; group = R(tau) - trung bình nhóm cùng lambda (kiểu POMO)
-    group: 4                    # số quỹ đạo (phép D4 khác nhau) mỗi lambda -> n_traj / group lambda mỗi instance
-    vf_detach: null             # null = tự động (bật khi baseline=group): critic không dùng cho lợi thế thì không
-                                # được kéo thân mạng chung (tránh xung đột hướng tối ưu, xem COLA)
-    val_count: 3                # số instance validation mỗi (cỡ, phân bố) -> 54 instance chọn best.pt
-    # thành phần lấy từ COLA (Li et al., NeurIPS 2025) - mặc định tắt (= PPO thường)
-    mb_mode: mixed              # mixed = minibatch trộn mọi lambda; lambda = mỗi minibatch một sở thích (COLA)
-    cor_beta: 0.0               # COR trên chính sách: trọng số beta (COLA dùng 1.0); 0 = tắt; cần mb_mode: lambda
-    cor_c: 0.25                 # ngưỡng xung đột c: độ cứng rho < c -> phạt KL(pi_old || pi) ở sở thích khác
-    cor_mb: 256                 # số bước tối đa của lambda_j mỗi lần đo độ cứng
-    oadm_coef: 0.0              # OADM: trọng số mất mát động học tiềm ẩn (lambda bị che); 0 = tắt
+    baseline: group
+    group: 4
+    vf_detach: null
+    val_count: 3
+    mb_mode: mixed
+    cor_beta: 0.0
+    cor_c: 0.25
+    cor_mb: 256
+    oadm_coef: 0.0
     gamma: 1.0
     gae_lambda: 0.95
-    target_kl: 0.03             # dừng sớm các epoch khi KL vượt ngưỡng; null = tắt
+    target_kl: 0.03
     grad_clip: 1.0
 
-    # mạng
     d: 128
     layers: 3
     heads: 8
     ffn: 512
 
-    # checkpoint / log
     init: null
-    out: outputs/ppo/checkpoints   # last.pt, best.pt (theo HV validation), train_log.csv
+    out: outputs/ppo/checkpoints
     save_every: 25
-    eval_every: 25              # đánh giá HV tham lam trên tập val mỗi N vòng
+    eval_every: 25
     log_every: 1
     seed: 0
 
   solve:
-    # false = PPO độc lập (greedy + lấy mẫu theo lambda, không NSGA-II) -> ghi vào `out`
-    # true  = PPO + NSGA-II (mạng PPO làm toán tử O1-O4 của core/nsga2_kl_rl, offline; tham số NSGA-II
-    #         pop/gen/ops/mating/... lấy ở mục `solve` phía trên) -> ghi vào `nsga2_out`
     nsga2: false
     nsga2_out: outputs/ppo_nsga2
     ckpt: outputs/ppo/checkpoints/best.pt
-    M: 100                      # |Lambda| = M + 1
-    rounds: 10                  # số vòng lấy mẫu sau vòng greedy (= "thế hệ" trong history)
-    n_samples: 8                # số mẫu mỗi lambda mỗi vòng
+    M: 100
+    rounds: 10
+    n_samples: 8
     time_limit: null
-    chunk: 1024                 # số env mỗi lần gọi mạng
+    chunk: 1024
     seed: 42
     log_every: 5
-    out: ../moo/result/ppo      # định dạng moo -> dùng thẳng moo/compare.py
+    out: ../moo/result/ppo
 
-  # python -m rl.ppo.nsga2  (NSGA-II + PPO, mạng cố định; ppo/solve.py --nsga2 cũng dùng mục này)
   nsga2:
-    ckpt: outputs/ppo/checkpoints/best.pt   # "none" = PPONet khởi tạo ngẫu nhiên (baseline không học)
+    ckpt: outputs/ppo/checkpoints/best.pt
     pop: 100
     gen: 100
-    M: 100                # Das-Dennis: |Lambda| = M + 1
+    M: 100
     ops: [O1, O2, O3, O4, O5]
-    scalar: weighted      # gán lambda / O4 khớp với phần thưởng tổng có trọng số của PPO
-    mating: pfg           # pfg = lưới mặt Pareto kiểu PFG-MOEA; tournament = giải đấu NSGA-II
+    scalar: weighted
+    mating: pfg
     GK: 10
     sigma: 0.01
-    pls: true             # O4 = tìm kiếm cục bộ Pareto
+    pls: true
     o4_archive: 0.5
     o2_route: 0.3
     o4_route: 0.3
     o4_extreme: 0.1
-    init_heur: true       # bổ sung quần thể đầu bằng khởi tạo heuristic kiểu moo
-    rho: [0.2, 0.4]       # tỉ lệ cung bị phá ở O2
-    ls_steps: 20          # số bước tìm kiếm cục bộ ở O4
-    o5_steps: 3           # số bước chèn / xóa mỗi phía của O5
-    polish: 0.5           # xác suất đánh bóng mỗi con do mạng sinh ra (O1-O3)
+    init_heur: true
+    rho: [0.2, 0.4]
+    ls_steps: 20
+    o5_steps: 3
+    polish: 0.5
     seed: 42
     time_limit: null
     log_every: 5

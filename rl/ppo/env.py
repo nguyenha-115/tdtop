@@ -1,24 +1,3 @@
-"""Môi trường MDP cho PPO: xây một lời giải TD-TOP hoàn chỉnh, từng quyết định một.
-
-Không gian hành động chung: chỉ số nút 0..n-1 + 2 hành động đặc biệt
-    SPEC0 = n     giai đoạn 1: kết thúc xe hiện tại (sang xe sau)   | giai đoạn 2: đóng sortie đang xây (STOP)
-    SPEC1 = n+1   giai đoạn 1: (không dùng)                          | giai đoạn 2: sang cung kế tiếp (NEXT_ARC)
-
-Giai đoạn 1 - lộ trình xe tải: xe k đứng ở `cur`, chọn nút đường chưa thăm (mask: còn kịp về kho trước T)
-    hoặc SPEC0. Xe cuối phải thăm hết nút còn lại; ngõ cụt -> chèn rẻ nhất và đánh dấu repaired.
-Giai đoạn 2 - sortie UAV: duyệt lần lượt các cung (k, idx) của các lộ trình; trên mỗi cung xây tối đa R_k sortie
-    (tổng số sortie của xe <= |Q_k|). Mỗi bước: thêm một nút thông tin vào sortie đang mở
-    (mask: chưa phục vụ, pin E <= theta, xe vẫn về kịp T sau khi chờ UAV), hoặc STOP (đóng sortie),
-    hoặc NEXT_ARC (khi sortie đang mở rỗng).
-
-Phần thưởng theo sở thích lambda = (w1, w2) - dày, tổng có trọng số:
-    r = w1 * dProfit / F1_REF - w2 * dEnergy / F2_REF   (lời giải không khả thi: thêm -1 ở cuối)
-    Tín hiệu theo từng bước -> học nhanh, ổn định. Về lý thuyết chỉ nhắm điểm Pareto trên bao lồi,
-    nhưng policy gần đúng + lấy mẫu vẫn sinh nhiều điểm không lồi (archive giữ lại).
-Bước chỉ có đúng một hành động hợp lệ được áp dụng tự động, không ghi vào quỹ đạo; phần thưởng của chúng
-được cộng vào bước quyết định gần nhất trước đó.
-"""
-
 import numpy as np
 
 from .common import EPS, State, sortie_metrics
@@ -28,17 +7,6 @@ INFEASIBLE_PENALTY = 1.0
 
 
 class Env:
-    """INSERT (thuộc tính lớp, đặt theo checkpoint - xem model.PPONet.load):
-        False = nút được chọn nối vào CUỐI sortie đang mở (thứ tự bay = thứ tự chọn; hành vi cũ)
-        True  = nút được chèn vào vị trí RẺ NHẤT (theo năng lượng) của sortie đang mở; đặc trưng / mask tính theo
-                vị trí đó -> mạng chỉ cần chọn TẬP nút, thứ tự bay do môi trường lo (không phí pin vì thứ tự kém).
-                Bước teacher forcing vẫn nối cuối để tái tạo đúng sortie được hướng dẫn.
-    route_guide / arc_guide / guide_free / blocked: teacher forcing cho toán tử O2/O3 của NSGA-II.
-    Bước được hướng dẫn áp dụng thẳng, không hỏi mạng, không ghi vào quỹ đạo -> chỉ dùng khi giải (record=False), không dùng khi huấn luyện.
-        route_guide: [[nút đường của xe k], ...] - đi theo nếu mask cho phép, ngược lại để mạng chọn
-        arc_guide  : {(k, idx): [seq, ...]} - sortie giữ lại trên cung idx của xe k
-        guide_free : cung không có trong arc_guide: True = mạng chọn tự do, False = bỏ trống
-        blocked    : nút thông tin giữ chỗ cho sortie được giữ (mạng không được chọn)"""
 
     INSERT = False
 
@@ -57,21 +25,16 @@ class Env:
         self.traj = []
         self.obs = None
         self.done = False
-        self.repaired = False
         self._acc = 0.0
-        # giai đoạn 1
         self.stage = 1
         self.k, self.cur, self.t = 0, 0, 0.0
         self.routes = [[] for _ in range(P.num_trucks)]
         self.unvisited = np.zeros(self.n, bool)
         self.unvisited[inst.road] = True
-        # giai đoạn 2
         self.st = None
         self._advance()
 
-    # ------------------------------------------------------------------ vòng quyết định
     def step(self, action, logp=0.0, value=0.0, record=True):
-        """Áp dụng hành động của agent cho quyết định đang chờ (self.obs)."""
         if record:
             self.traj.append({**self.obs, "act": int(action), "logp": float(logp), "value": float(value), "r": 0.0})
         self._acc = 0.0
@@ -81,18 +44,17 @@ class Env:
             self.traj[-1]["r"] += self._acc
 
     def _advance(self):
-        """Áp dụng các bước bắt buộc cho tới khi cần một quyết định thật (self.obs) hoặc kết thúc."""
         self.obs = None
         while not self.done:
             mask = self._mask()
             g = self._guide(mask)
-            if g is not None:                      # teacher forcing
+            if g is not None:
                 self._apply(g, append=True)
                 continue
             if self.stage == 2 and self.blocked.any():
                 mask[:self.n] &= ~self.blocked
             n_legal = int(mask.sum())
-            if n_legal == 0:                       # chỉ xảy ra ở giai đoạn 1 (ngõ cụt của xe cuối)
+            if n_legal == 0:
                 self._repair()
                 continue
             if n_legal == 1:
@@ -101,9 +63,7 @@ class Env:
             self.obs = self._observe(mask)
             return
 
-    # ------------------------------------------------------------------ teacher forcing
     def _guide(self, mask):
-        """Hành động hướng dẫn cho quyết định hiện tại (None = để mạng chọn)."""
         n = self.n
         if self.stage == 1:
             if self.route_guide is None:
@@ -128,16 +88,13 @@ class Env:
                 if mask[seq[pos]]:
                     return int(seq[pos])
             else:
-                # bước dẫn nối cuối. Sortie dựng bằng phép chèn có thể có tiền tố vượt pin (tiền tố ngắn hơn ->
-                # lơ lửng lâu hơn) dù cả sortie khả thi -> kiểm tra CẢ sortie một lần ở nút đầu tiên.
                 if pos == 0:
                     self._gok = self._seq_ok(seq)
                 if (self._gok and self.avail[seq[pos]]) or self._mask2(append=True)[seq[pos]]:
                     return int(seq[pos])
-        return n if self.seq else n + 1            # đóng sortie / sang cung kế tiếp
+        return n if self.seq else n + 1
 
     def _seq_ok(self, seq):
-        """Cả sortie `seq` (theo đúng thứ tự) đặt được lên cung hiện tại: nút còn trống, pin, khung T."""
         if not all(self.avail[x] for x in seq):
             return False
         k, idx, a, b, tg = self._arc()
@@ -145,7 +102,6 @@ class Env:
         dur = self.st.dur[k][idx]
         return E <= self.P.theta + 1e-6 and self.st.used[k] - dur + max(dur, F) <= self.P.T + EPS
 
-    # ------------------------------------------------------------------ mask
     def _mask(self):
         return self._mask1() if self.stage == 1 else self._mask2()
 
@@ -163,8 +119,6 @@ class Env:
         return k, idx, nl[idx], nl[idx + 1], self.st.tG[k][idx]
 
     def _cand2(self, append=None):
-        """F, E, thời gian dùng của xe nếu thêm từng nút vào sortie đang mở (nối cuối hoặc chèn rẻ nhất).
-        Với chèn: self._pos[x] = vị trí chèn rẻ nhất (theo E) của nút x."""
         I, P = self.I, self.P
         k, idx, a, b, tg = self._arc()
         dur = self.st.dur[k][idx]
@@ -179,7 +133,7 @@ class Env:
             prev = np.array([a] + self.seq)
             nxt = np.array(self.seq + [b])
             Fc, Efc = (self.Fc, self.Efc) if self.seq else (I.ut[a, b], I.ee[a, b])
-            dF = I.ut[prev] + I.ut[:, nxt].T - I.ut[prev, nxt][:, None]          # [L+1, n]
+            dF = I.ut[prev] + I.ut[:, nxt].T - I.ut[prev, nxt][:, None]
             dE = I.ee[prev] + I.ee[:, nxt].T - I.ee[prev, nxt][:, None]
             Fp = Fc + dF + I.sv[None, :]
             Ep = (Efc + dE + P.p_srv * (self.ssum + I.sv)[None, :]
@@ -199,7 +153,6 @@ class Env:
         m[n + 1] = len(self.seq) == 0
         return m
 
-    # ------------------------------------------------------------------ chuyển trạng thái
     def _apply(self, a, append=False):
         if self.stage == 1:
             self._apply1(a)
@@ -219,7 +172,6 @@ class Env:
             self._start_stage2()
 
     def _repair(self):
-        """Ngõ cụt của xe cuối: chèn rẻ nhất các nút còn lại (có thể vi phạm T)."""
         I, P = self.I, self.P
         r = self.routes[self.k]
         for v in np.flatnonzero(self.unvisited):
@@ -227,7 +179,6 @@ class Env:
             cost = [I.tt[nl[i], v] + I.tt[v, nl[i + 1]] - I.tt[nl[i], nl[i + 1]] for i in range(len(nl) - 1)]
             r.insert(int(np.argmin(cost)), int(v))
         self.unvisited[:] = False
-        self.repaired = True
         self._start_stage2()
 
     def _start_stage2(self):
@@ -248,7 +199,7 @@ class Env:
 
     def _reset_seq(self):
         self.seq, self.Fp, self.Efp, self.ssum = [], 0.0, 0.0, 0.0
-        self.Fc, self.Efc, self.last = 0.0, 0.0, None   # chế độ chèn: F / E bay của sortie ĐÃ khép (về b)
+        self.Fc, self.Efc, self.last = 0.0, 0.0, None
 
     def _apply2(self, a, append=False):
         I, P, n = self.I, self.P, self.n
@@ -277,7 +228,7 @@ class Env:
             self.avail[a] = False
             self.blocked[a] = False
             self._acc += w1 * I.profit[a] / P.f1_ref
-        elif a == n:                                   # STOP: đóng sortie
+        elif a == n:
             F, E, Ef, Es = sortie_metrics(P, self.seq, la, lb, tg)
             self.st.attach(k, idx, self.seq, F, E, Ef, Es)
             self._acc -= w2 * E / P.f2_ref
@@ -285,7 +236,7 @@ class Env:
             self.m += 1
             if self.m >= P.R[k] or self.st.cnt[k] >= P.cap[k]:
                 self._next_arc()
-        else:                                          # NEXT_ARC
+        else:
             self._next_arc()
 
     def _next_arc(self):
@@ -297,7 +248,6 @@ class Env:
         if self.ai >= len(self.arcs) or not self.avail.any():
             self.done = True
 
-    # ------------------------------------------------------------------ quan sát
     def _observe(self, mask):
         I, P, n = self.I, self.P, self.n
         T = max(P.T, 1e-9)
@@ -337,11 +287,9 @@ class Env:
         return {"stage": self.stage - 1, "cur": int(cur), "a": int(a), "b": int(b), "aug": self.aug,
                 "dyn": dyn, "glob": glob, "mask": mask}
 
-    # ------------------------------------------------------------------ kết quả
     @property
     def feasible(self):
         return self.st is not None and self.st.feasible
 
     def objectives(self):
-        """(f1, f2) gốc; None nếu không khả thi."""
         return (self.st.profit, self.st.energy) if self.feasible else None

@@ -1,15 +1,3 @@
-"""E2a: đóng góp của mạng đã học (xem md/thuc_nghiem.md, mục E2).
-
-                 mạng đã học     mạng ngẫu nhiên
-    O1-O5        ppoA2_o15       rand_o15
-
-Hai ô chỉ khác trọng số mạng. Chạy từ thư mục gốc dự án:
-    python rl/exp_e2.py                        # chạy phần còn thiếu ở seed 42 rồi in bảng
-    python rl/exp_e2.py --seeds 43 44 45 46    # các seed còn lại (chạy cả bốn ô)
-    python rl/exp_e2.py --report --seeds 42 43 44 45 46     # chỉ in bảng, trung bình theo seed
-File đã có thì bỏ qua, nên dừng giữa chừng rồi chạy lại lệnh cũ là chạy tiếp.
-Kết quả: rl/outputs/compare/<cấu hình>[_s<seed>]/<sub>/<file>.json; bảng: rl/outputs/compare/e2a.csv
-"""
 import argparse
 import csv
 import json
@@ -28,15 +16,13 @@ CFG = {
     "ppoA2_o15": NET + OPS,
     "rand_o15": RAND + OPS,
 }
-# (tên, cấu hình A, cấu hình B): hiệu HV = A - B
 PAIRS = [("Mạng", "ppoA2_o15", "rand_o15")]
 
 
 def run_all(seeds, subs, workers):
     X.CONFIGS.update(CFG)
     for seed in seeds:
-        X.SEED = seed                           # run_one đọc SEED lúc chạy -> xong seed này mới sang seed sau
-        # L trước S để cân tải
+        X.SEED = seed
         jobs = [(c, s, f) for s in sorted(subs, key=lambda s: s[0] != "L")
                 for f in sorted((X.DATA / s).glob("*.json")) for c in CFG
                 if not (X.OUT / X.tag(c) / s / f.name).exists()]
@@ -49,13 +35,10 @@ def run_all(seeds, subs, workers):
 
 
 def hv_at(r, t):
-    """HV của thế hệ cuối cùng hoàn thành trước thời điểm t."""
     return max((h["hv"] for h in r["history"] if h["t"] <= t + 1e-9), default=0.0)
 
 
 def load(seeds, sub):
-    """-> (tên instance, {cfg: [HV]}, {cfg: [thời gian]}, {cặp: [ΔHV cùng thời gian]}); trung bình qua các seed.
-    Chỉ lấy instance đủ cả bốn cấu hình ở mọi seed."""
     names, HV, T, EQ = [], {c: [] for c in CFG}, {c: [] for c in CFG}, {p[0]: [] for p in PAIRS}
     for f in sorted((X.DATA / sub).glob("*.json")):
         R = {}
@@ -134,7 +117,7 @@ def report(seeds, subs):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", nargs="+", type=int, default=[42])
     ap.add_argument("--subfolders", nargs="+", default=X.SUBFOLDERS)
     ap.add_argument("--workers", type=int, default=4)

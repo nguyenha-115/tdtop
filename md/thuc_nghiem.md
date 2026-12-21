@@ -91,12 +91,12 @@ Mọi phương pháp trong một bảng thời gian phải chạy trên **cùng 
 | Mã | Việc cần làm | Cần cho |
 |---|---|---|
 | P1 | `exp_ppo_nsga2.py` đã có `--time-from`. Còn thiếu ở `rl/exp_moo_seeds.py`: `--time-limit`, `--time-from`, `--max-gen`, `--tag`. `--time-from` lấy thời gian của từng instance từ một cấu hình trong `rl/outputs/compare`; `--tag` tách thư mục kết quả để không bị bỏ qua vì file đã tồn tại. | E3, E5 |
-| P2 | Viết script trích mặt Pareto từ `logs_moo_seeds` sang định dạng moo. Đã kiểm tra ở seed 42: cả 150 log đều in đủ điểm. | E1 |
-| P3 | Viết script tổng hợp nhiều seed: HV trung bình ± std, hạng, thắng/thua/hòa, Wilcoxon–Holm, tách theo phân bố. | mọi kịch bản |
+| P2 | **Xong**: `rl/log_to_moo.py` dựng lại file định dạng moo (không có lịch sử HV) từ log NSGA-II, PFG-MOEA seed 42–46, ghi vào `moo/result_seeds`. HV tính lại khớp HV trong log (lệch ≤ 5·10⁻⁶). | E1 |
+| P3 | **Xong** (bản E1): `rl/summarize_e1.py` → `rl/outputs/e1/e1_summary.md`, `e1_hv_long.csv`: HV trung bình ± std, hạng, thắng/thua/hòa, Wilcoxon–Holm, theo phân bố. Chưa có phần cho E2–E6. | mọi kịch bản |
 | P4 | Thêm `--data-root` vào hai script chạy hàng loạt. | E6 |
 | P5 | Thêm chế độ ε-constraint vào `milp/ortool.py`. | E4 |
 
-`moo/result_seeds` hiện không còn. `exp_ppo_nsga2.py --convert-only` tạo lại được phần kết quả của phương pháp đề xuất.
+**Lưu ý phiên bản code.** Log seed 42 của NSGA-II/PFG-MOEA (14/12) cho HV khác `moo/result` (5/12) tới ~0,015 và số thế hệ cũng khác (101 so với 100): `moo/result` do code moo cũ hơn tạo ra. Vì vậy chỉ các seed chạy bằng cùng phiên bản code mới nên gộp vào một bảng. Seed 42 của sáu MOEA ở nhóm S đã được chạy lại bằng code hiện tại (`moo/result_seeds/s42`). E1 dùng một cấu hình đề xuất duy nhất: `rl/outputs/seeds5/ppo_o15` (`--no-init-net`) cho cả S và L, nên không còn lẫn `ppoA2_o15` trong bảng E1.
 
 ## 5. Các kịch bản
 
@@ -220,7 +220,7 @@ python rl/exp_moo_seeds.py --algo pfgmoea nsga2 --seeds 42 43 44 --subfolders S/
 | T1 | `--no-insert` |
 | T2 | `--baseline gae` |
 | T3 | `--sizes S10 S20 S30` (kiểm tra khả năng ngoại suy lên L) |
-| T4 | `--mb-mode lambda --cor-beta 1.0` (COR theo COLA) |
+| T4 | `--mb-mode lambda --cor-beta 1.0` (điều chuẩn xung đột giữa các λ; chỉ xem mạng có tốt hơn không) |
 
 - **Huấn luyện**: 500 vòng, khoảng 2,2 giờ mỗi biến thể theo lần chạy trước, cần GPU. PyTorch trên máy hiện tại chưa nhận GPU. Huấn luyện lại cả T0, vì checkpoint hiện tại không lưu tham số huấn luyện.
 - **Luôn truyền `--out` riêng**. Mặc định sẽ ghi đè `best.pt`.

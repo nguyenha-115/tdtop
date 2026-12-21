@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RL = ROOT / "rl"
 DATA = ROOT / "data" / "data"
 OUT = RL / "outputs" / "compare"
-MOO_SEEDS = ROOT / "moo" / "result_seeds"  # bản định dạng moo, tách khỏi kết quả moo/result
+MOO_SEEDS = ROOT / "moo" / "result_seeds"
 CKPT = RL / "outputs" / "ppo" / "checkpoints" / "best.pt"
 
 COMMON = ["--pop", "100", "--gen", "100", "--log-every", "10"]
@@ -19,12 +19,10 @@ SEED = 42
 
 
 def tag(cfg):
-    """Tên thư mục kết quả: seed 42 giữ tên cấu hình, seed khác thêm hậu tố _s<seed>."""
     return cfg if SEED == 42 else f"{cfg}_s{SEED}"
 
 
 def moo_dst(cfg, sub):
-    """moo/result_seeds/s<seed>/<cfg>/<sub> (không ghi vào moo/result)."""
     return MOO_SEEDS / f"s{SEED}" / cfg / sub
 CONFIGS = {
     "rl_rand": ["--ckpt", "none", "--ops", "O3", "O4"],
@@ -34,7 +32,7 @@ CONFIGS = {
 SUBFOLDERS = ["S/N10", "S/N20", "S/N30", "L/N100", "L/N200"]
 
 
-EXTRA, TIME_FROM = [], None      # --nsga2-args / --time-from
+EXTRA, TIME_FROM = [], None
 
 
 def run_one(cfg, sub, f):
@@ -57,7 +55,6 @@ def run_one(cfg, sub, f):
 
 
 def convert(cfg, sub, path):
-    """Định dạng rl/ppo/nsga2 -> định dạng moo (pareto_front, history theo thế hệ) cho moo/compare.py."""
     with open(path, encoding="utf-8") as fh:
         r = json.load(fh)
     ok = r.get("verify_errors", 0) == 0
@@ -86,7 +83,7 @@ def convert(cfg, sub, path):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("--cfg", nargs="+", default=None, help=f"cấu hình có sẵn {list(CONFIGS)} hoặc tên của --new")
     ap.add_argument("--new", nargs="+", default=[], metavar="TÊN=CKPT",
                     help="thêm cấu hình O1-O5 với checkpoint khác, vd ppo2_o15=rl/outputs/ppo/<thư mục>/best.pt")
@@ -111,7 +108,6 @@ def main():
     SEED = a.seed
 
     if not a.convert_only:
-        # L trước S để cân tải
         jobs = [(c, s, f) for c in a.cfg
                 for s in sorted(a.subfolders, key=lambda s: s[0] != "L")
                 for f in sorted((DATA / s).glob("*.json"))]

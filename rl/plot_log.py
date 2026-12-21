@@ -1,15 +1,3 @@
-"""Vẽ đường G, infeasible, ent từ log huấn luyện (có làm mượt).
-
-Chạy (trong thư mục rl/ hoặc bất kỳ đâu):
-    python plot_log.py                                   # đọc outputs/ppo/train_log.csv -> train_log.png (cũng đọc được train.log dạng text)
-    python plot_log.py path/to/train.log --window 9      # cửa sổ làm mượt 9 điểm log
-    python plot_log.py --show                            # mở cửa sổ đồ thị
-
-Mỗi dòng log có dạng:
-    [N0] it 100/300  G=-0.55  ent=1.2  gnorm=0.8  infeasible=0.00  t=120s
-Mỗi điểm cách nhau `log mỗi 5 vòng`, nên --window 5 ~ trung bình 25 vòng huấn luyện.
-"""
-
 import argparse
 import re
 import sys
@@ -29,7 +17,6 @@ RL_DIR = Path(__file__).resolve().parent
 LINE = re.compile(r"\[N(?P<stage>\d+)\]\s+it\s+(?P<it>\d+)/(?P<n_it>\d+)\s+G=(?P<G>-?[\d.]+(?:e-?\d+)?)"
                   r".*?ent=(?P<ent>-?[\d.]+(?:e-?\d+)?).*?infeasible=(?P<infeasible>[\d.]+)")
 
-# màu theo bảng categorical mặc định (sáng): blue, orange, aqua; chữ dùng màu text, không dùng màu series
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
 PANELS = [("G", "G / return (trung bình quỹ đạo khả thi)", "#2a78d6"),
           ("infeasible", "infeasible (tỉ lệ quỹ đạo hỏng)", "#eb6834"),
@@ -37,7 +24,6 @@ PANELS = [("G", "G / return (trung bình quỹ đạo khả thi)", "#2a78d6"),
 
 
 def read_text(path):
-    """Đọc log với mã hóa tự nhận: PowerShell (`>`, `Tee-Object`) ghi UTF-16 LE có BOM; Git Bash/tee ghi UTF-8."""
     raw = Path(path).read_bytes()
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", errors="replace")
@@ -46,7 +32,7 @@ def read_text(path):
 
 def parse(path):
     rows = []
-    if Path(path).suffix.lower() == ".csv":      # train_log.csv của ppo/train.py: it,ret,...,ent,...,infeasible
+    if Path(path).suffix.lower() == ".csv":
         import csv
         recs = list(csv.DictReader(read_text(path).splitlines()))
         n_it = max(int(r["it"]) for r in recs) if recs else 0
@@ -60,7 +46,6 @@ def parse(path):
 
 
 def smooth(y, w):
-    """Trung bình trượt, giữ nguyên độ dài; ở hai đầu dùng cửa sổ thu hẹp (không kéo giá trị về 0)."""
     y = np.asarray(y, dtype=float)
     if w <= 1 or len(y) < 2:
         return y
@@ -69,7 +54,7 @@ def smooth(y, w):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("log", nargs="?", default=str(RL_DIR / "outputs" / "ppo" / "checkpoints" / "train_log.csv"))
     ap.add_argument("--out", default=None, help="file ảnh (mặc định: cùng thư mục, đuôi .png)")
     ap.add_argument("--window", type=int, default=5, help="cửa sổ làm mượt (số điểm log)")
@@ -86,7 +71,6 @@ def main():
     if len(rows) < 2:
         raise SystemExit(f"{path}: chưa đủ dòng log dạng '[N..] it ../..  G=...' (cần >= 2)")
 
-    # trục x = số vòng huấn luyện tích lũy (nối các giai đoạn curriculum)
     x, off, stage_start, prev = [], 0, [], None
     for st, it, n_it, *_ in rows:
         if prev is not None and st != prev:
@@ -101,9 +85,9 @@ def main():
     for ax, (key, title, color) in zip(axes, PANELS):
         y, ys = data[key], smooth(data[key], a.window)
         ax.set_facecolor(SURFACE)
-        ax.plot(x, y, color=color, alpha=0.28, lw=1)                         # thô (mờ)
-        ax.plot(x, ys, color=color, lw=2, solid_capstyle="round")            # đã làm mượt
-        ax.plot(x[-1], ys[-1], "o", ms=8, color=color, mec=SURFACE, mew=2)  # điểm cuối, viền cách nền
+        ax.plot(x, y, color=color, alpha=0.28, lw=1)
+        ax.plot(x, ys, color=color, lw=2, solid_capstyle="round")
+        ax.plot(x[-1], ys[-1], "o", ms=8, color=color, mec=SURFACE, mew=2)
         ax.annotate(f"{ys[-1]:.3g}", (x[-1], ys[-1]), xytext=(8, 0), textcoords="offset points",
                     va="center", fontsize=10, color=INK)
         for s in stage_start:
@@ -126,9 +110,6 @@ def main():
     fig.savefig(out, dpi=140, facecolor=SURFACE)
     print(f"đã lưu {out}")
 
-    # tóm tắt bằng chữ: so đầu và cuối (trung bình 1/4 đầu vs 1/4 cuối) để đọc nhanh xu hướng
-    q = max(1, len(rows) // 4)
-    
 
 if __name__ == "__main__":
     main()

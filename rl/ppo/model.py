@@ -1,16 +1,3 @@
-"""Mạng actor-critic cho PPO và hàm chạy song song nhiều môi trường.
-
-    Encoder : Linear(đặc trưng tĩnh) -> TransformerEncoder (pre-norm)          -> H [A, n, d]   (1 lần / instance)
-    Ngữ cảnh: [mean H, H[cur], H[a], H[b], MLP(glob) + emb(giai đoạn)]           -> c [B, d]
-    Khóa    : H[aug] + W_dyn * dyn (đặc trưng động theo từng nút) ; 2 khóa đặc biệt học được (+ emb giai đoạn)
-    Actor   : glimpse MHA(c; khóa) -> con trỏ C*tanh(q.k/sqrt(d)) -> log-softmax có mask
-    Critic  : MLP([c, glimpse]) -> V(s, lambda)   (dùng chung thân mạng với actor; với baseline nhóm, critic chỉ để
-              theo dõi và học trên đặc trưng detach -> mất mát giá trị không kéo thân mạng)
-    latent(): ngữ cảnh với lambda bị che -> biểu diễn không phụ thuộc mục tiêu cho mất mát OADM (COLA) khi huấn luyện
-    Adapter : g <- g + W2 relu(FiLM_lambda(W1 g))   (lớp residual có điều kiện theo lambda, huấn luyện cùng toàn
-              mạng; W2 khởi tạo 0 -> mạng nạp từ checkpoint cũ cho đầu ra y hệt)
-"""
-
 import math
 
 import numpy as np
@@ -21,7 +8,7 @@ from .common import N_AUG, STATIC_DIM
 from .env import DYN, GLOB
 
 NEG = -1e9
-DEVICE = torch.device("cpu")     # đặt bằng set_device() (ppo/train.py --device cuda); giải (solve / nsga2) luôn chạy CPU
+DEVICE = torch.device("cpu")
 
 
 def set_device(name="auto"):
@@ -53,39 +40,31 @@ class PPONet(nn.Module):
         self.adapter = Adapter(d)
 
     def encode(self, static):
-        """static: tensor [A, n, STATIC_DIM] -> H [A, n, d]."""
         return self.enc_norm(self.enc(self.inp(static)))
 
     def _context(self, H, bt, glob):
-        """-> (keys [B, n+2, d], c [B, d])."""
-        Ha = H[bt["aug"]]                                                   # [B, n, d]
+        Ha = H[bt["aug"]]
         B = Ha.shape[0]
         ar = torch.arange(B, device=H.device)
-        se = self.stage(bt["stage"])                                        # [B, d]
-        keys = torch.cat([Ha + self.dyn(bt["dyn"]), self.spec[None] + se[:, None, :]], 1)   # [B, n+2, d]
+        se = self.stage(bt["stage"])
+        keys = torch.cat([Ha + self.dyn(bt["dyn"]), self.spec[None] + se[:, None, :]], 1)
         c = self.ctx(torch.cat([Ha.mean(1), Ha[ar, bt["cur"]], Ha[ar, bt["a"]], Ha[ar, bt["b"]],
                                 self.glob(glob) + se], -1))
         return keys, c
 
     def latent(self, H, bt):
-        """Biểu diễn trạng thái KHÔNG phụ thuộc mục tiêu (lambda bị che) cho OADM của COLA: cùng thân mạng với
-        actor nên mất mát động học tiềm ẩn định hình biểu diễn dùng chung cho mọi sở thích.
-        -> (z [B, d], khóa của các hành động keys [B, n+2, d])."""
         glob = bt["glob"].clone()
         glob[:, 10:12] = 0.0
         keys, z = self._context(H, bt, glob)
         return z, keys
 
     def forward(self, H, bt, detach_v=False):
-        """detach_v=True: critic học trên đặc trưng đã cắt gradient -> mất mát giá trị không kéo thân mạng dùng chung
-        (critic không tham gia tính lợi thế khi dùng baseline nhóm)."""
         keys, c = self._context(H, bt, bt["glob"])
         logp, cg = self.head(keys, c, bt)
-        v = self.value(cg.detach() if detach_v else cg).squeeze(-1)       # critic không qua adapter
+        v = self.value(cg.detach() if detach_v else cg).squeeze(-1)
         return logp, v
 
     def head(self, keys, c, bt):
-        """Đầu actor (glimpse - adapter - con trỏ) trên khóa / ngữ cảnh -> (log pi [B, n+2], [c, glimpse])."""
         g, _ = self.glimpse(c[:, None, :], keys, keys, key_padding_mask=~bt["mask"], need_weights=False)
         g = g.squeeze(1)
         cg = torch.cat([c, g], -1)
@@ -100,7 +79,6 @@ class PPONet(nn.Module):
 
     @staticmethod
     def load(path):
-        """Nạp mạng và đặt chế độ dựng sortie của Env theo checkpoint (checkpoint cũ không có khóa -> nối cuối)."""
         from .env import Env
         ck = torch.load(path, map_location="cpu", weights_only=False)
         Env.INSERT = bool(ck.get("insert", False))
@@ -113,7 +91,6 @@ class PPONet(nn.Module):
 
 
 class Adapter(nn.Module):
-    """Lớp thích nghi residual có điều kiện lambda (FiLM + MLP), đầu ra = 0 lúc khởi tạo."""
 
     def __init__(self, d, hidden=None):
         super().__init__()
@@ -125,7 +102,7 @@ class Adapter(nn.Module):
         self.reset()
 
     def reset(self):
-        with torch.random.fork_rng(devices=[]):   # không làm lệch chuỗi ngẫu nhiên của lần lấy mẫu sau
+        with torch.random.fork_rng(devices=[]):
             torch.manual_seed(12345)
             for m in (self.lam[0], self.fc1, self.film):
                 m.reset_parameters()
@@ -139,9 +116,6 @@ class Adapter(nn.Module):
         return g + self.fc2(h)
 
 
-# ====================================================================
-# Gom quan sát thành tensor
-# ====================================================================
 def collate(obs):
     t = lambda key, dt: torch.as_tensor(np.stack([o[key] for o in obs]) if isinstance(obs[0][key], np.ndarray)
                                         else np.array([o[key] for o in obs]), dtype=dt)
@@ -158,7 +132,6 @@ def encode_instance(net, inst, n_aug=N_AUG, grad=False):
 
 @torch.no_grad()
 def rollout(net, inst, envs, H=None, greedy=False, record=True, chunk=512):
-    """Chạy đồng thời các env (cùng một instance) tới khi xong."""
     H = encode_instance(net, inst) if H is None else H
     while True:
         live = [e for e in envs if not e.done]

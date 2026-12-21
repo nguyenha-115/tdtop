@@ -289,7 +289,7 @@ Phép cắt ρ giữ cho chính sách mới không lệch quá xa chính sách �
 
 Checkpoint hiện tại là `rl/outputs/ppo/checkpoints/best.pt` (vòng 450, HV validation 0,746). File checkpoint chỉ lưu cấu hình mạng và chế độ chèn, không lưu các siêu tham số huấn luyện khác.
 
-**Thành phần tùy chọn từ COLA**, mặc định tắt và không có trong cấu hình trên:
+**Tùy chọn huấn luyện**, mặc định tắt và không có trong cấu hình trên:
 
 | Cờ | Tác dụng |
 |---|---|

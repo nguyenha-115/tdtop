@@ -1,26 +1,3 @@
-"""Giải instance TD-TOP bằng chính sách PPO đã huấn luyện. Hai chế độ, chọn bằng `nsga2` (config) / --nsga2:
-
-nsga2 = false (mặc định): PPO độc lập - thuần RL, không tiến hóa / tìm kiếm cục bộ (mô tả bên dưới).
-nsga2 = true            : PPO + NSGA-II - mạng PPO (cố định) làm toán tử O1-O5 của rl/ppo/nsga2.
-    Tham số NSGA-II (pop, gen, ops, rho, ls_steps, ...) lấy từ mục `ppo.nsga2` trong config.yaml; có thể ghi đè
-    trên dòng lệnh, vd --gen 50 --ops O1 O2 O3 (tham số lạ được chuyển thẳng cho rl/ppo/nsga2).
-    Kết quả ghi theo định dạng của rl/ppo/nsga2 vào `nsga2_out`/<subfolder>/<file>.json.
-
-PPO độc lập, với mỗi instance:
-  vòng 0      : giải mã tham lam tại M+1 lambda Das-Dennis x 8 phép D4
-  vòng 1..R   : mỗi lambda lấy mẫu thêm `n_samples` lời giải
-  sau mỗi vòng: cập nhật kho Pareto (lời giải khả thi không bị trội), ghi HV vào history
-Mọi lời giải trên mặt Pareto được kiểm tra lại bằng moo/utils.verify_solution.
-Kết quả ghi theo định dạng moo (pareto_front, hypervolume, history, ...) vào moo/result/ppo/<subfolder>/<file>.json
--> so sánh trực tiếp bằng: python moo/compare.py --algo ppo nsga2 nsga3 moead mode
-
-Chạy (trong thư mục rl):
-    python ppo/solve.py --subfolder S/N10
-    python ppo/solve.py --subfolder L/N100 --filename L042_N100_C_R3.json --rounds 10 --n-samples 16
-    python ppo/solve.py --subfolder S/N10 --nsga2                 # PPO + NSGA-II
-    python ppo/solve.py --subfolder S/N10 --nsga2 --gen 50 --pop 80
-"""
-
 import sys
 from pathlib import Path
 
@@ -41,10 +18,9 @@ from .model import PPONet, encode_instance, rollout
 
 
 class Archive:
-    """Kho Pareto theo mục tiêu chuẩn hóa (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF, cùng cực tiểu)."""
 
     def __init__(self, P):
-        self.P, self.items = P, []                     # [(o1, o2, f1, f2, State)]
+        self.P, self.items = P, []
 
     def add(self, envs):
         new = list(self.items)
@@ -193,7 +169,6 @@ def main(argv=None):
 
 
 def run_nsga2(args, extra):
-    """PPO + NSGA-II: chuyển sang rl/ppo/nsga2 với checkpoint PPO (mạng cố định)."""
     from . import nsga2
     argv = ["--ckpt", str(args.ckpt), "--data-root", str(args.data_root),
             "--M", str(args.M), "--seed", str(args.seed), "--out", str(rl_path(args.nsga2_out))]

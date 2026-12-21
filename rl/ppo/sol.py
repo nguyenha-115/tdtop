@@ -1,23 +1,13 @@
-"""Lời giải, Pareto và vô hướng hóa cho NSGA-II + PPO.
-
-Lời giải = (routes, arcs); arcs: {(k, idx): [seq, ...]} chỉ gồm cung có sortie. Simulator của moo (State) là trọng tài
-về khả thi và mục tiêu.
-"""
-
 import numpy as np
 
 from .common import State, sortie_metrics
 
 
-# ====================================================================
-# Vô hướng hóa  -  G càng lớn càng tốt
-# ====================================================================
 def normalize(P, f1, f2):
     return 1.0 - np.asarray(f1) / P.f1_ref, np.asarray(f2) / P.f2_ref
 
 
 def scalarize(P, f1, f2, lam, kind="tcheby", eps=1e-3):
-    """Tchebycheff (mặc định, z* = (-eps,-eps)) hoặc tổng có trọng số. f1,f2 có thể là mảng; lam: (2,) hoặc (...,2)."""
     o1, o2 = normalize(P, f1, f2)
     lam = np.asarray(lam, dtype=float)
     l1, l2 = lam[..., 0], lam[..., 1]
@@ -26,12 +16,9 @@ def scalarize(P, f1, f2, lam, kind="tcheby", eps=1e-3):
     return l1 * (1.0 - o1) - l2 * o2
 
 
-# ====================================================================
-# Pareto (cực tiểu hóa)
-# ====================================================================
 def dominates_matrix(F):
     A, B = F[:, None, :], F[None, :, :]
-    return (A <= B).all(2) & (A < B).any(2)       # D[i,j]: i trội j
+    return (A <= B).all(2) & (A < B).any(2)
 
 
 def nd_mask(F):
@@ -42,7 +29,6 @@ def nd_mask(F):
 
 
 def nd_sort(F):
-    """Trả về list các front (mảng chỉ số)."""
     F = np.asarray(F, dtype=float)
     if len(F) == 0:
         return []
@@ -77,7 +63,6 @@ def crowding(F):
 
 
 def hv2d(F, ref=(1.0, 1.0)):
-    """HV 2D cực tiểu trên (o1 = 1 - f1/F1_REF, o2 = f2/F2_REF), ref (1, 1) - cùng thang với moo."""
     F = np.asarray(F, dtype=float)
     if len(F) == 0:
         return 0.0
@@ -91,11 +76,7 @@ def hv2d(F, ref=(1.0, 1.0)):
     return float(hv)
 
 
-# ====================================================================
-# Lời giải = (routes, arcs); arcs: {(k, idx): [seq, ...]} chỉ gồm cung có sortie
-# ====================================================================
 def build_state(P, routes, arcs):
-    """Dựng State (simulator moo). Trả None nếu vi phạm (42),(44),(50),|Q_k|, pin (60)."""
     st = State(P, routes)
     seen = set()
     for (k, idx), seqs in arcs.items():
@@ -125,7 +106,6 @@ def signature(routes, arcs):
 
 
 class Sol:
-    """Một lời giải: routes, arcs, f1, f2, feasible."""
     __slots__ = ("routes", "arcs", "f1", "f2", "feasible", "sig", "obj", "rank", "crowd", "lam", "op")
 
     def __init__(self, P, routes, arcs, st=None):
@@ -155,8 +135,6 @@ def route_time(inst, r):
 
 
 def assign_lambda(P, objs_f, ref_f, Lam, kind="tcheby"):
-    """Mục 6.2: lambda(s) = argmax_lam [G_lam(s) - max_{s' in A} G_lam(s')]. objs_f, ref_f: mảng (m,2) của (f1,f2).
-    kind: cách vô hướng hóa mà policy được huấn luyện ("tcheby" | "weighted") để lambda gán khớp nghĩa với policy."""
     Gs = scalarize(P, objs_f[:, 0][:, None], objs_f[:, 1][:, None], Lam[None, :, :], kind)
     Gr = scalarize(P, ref_f[:, 0][:, None], ref_f[:, 1][:, None], Lam[None, :, :], kind).max(0)
     return Lam[np.argmax(Gs - Gr[None, :], axis=1)]
