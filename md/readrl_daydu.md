@@ -24,6 +24,8 @@ Mạng dựng lời giải từng bước. Ở mỗi bước, nó nhìn trạng 
 | [env.py](../rl/ppo/env.py) | Môi trường: hai giai đoạn, mask, phần thưởng, quan sát, teacher forcing |
 | [model.py](../rl/ppo/model.py) | Mạng `PPONet` và hàm giải mã song song `rollout` |
 | [train.py](../rl/ppo/train.py) | Huấn luyện PPO và đánh giá trên tập validation |
+| [repair.py](../rl/ppo/repair.py) | Thước đo `val_ENTRY`: tỉ lệ con O2/O3 vào được archive cố định (`--val-entry`) |
+| [adapt.py](../rl/ppo/adapt.py) | Thích nghi trực tuyến khi giải (`--adapt-every`, mặc định tắt) |
 | [solve.py](../rl/ppo/solve.py) | Giải bằng PPO độc lập, hoặc NSGA-II + PPO (`--nsga2`) |
 | [nsga2.py](../rl/ppo/nsga2.py), [operators.py](../rl/ppo/operators.py), [sol.py](../rl/ppo/sol.py) | Khung NSGA-II, các toán tử O1–O5 và biểu diễn lời giải |
 
@@ -112,7 +114,7 @@ Cách vô hướng hóa này về lý thuyết chỉ nhắm tới các điểm P
 
 **Đối xứng D4.** Xoay hoặc lật bản đồ quanh kho không làm thay đổi bài toán. Mỗi instance được mã hóa dưới 8 phép đối xứng, tạo tensor `[8, n, 12]`; chỉ hai cột tọa độ thay đổi. Mỗi lần giải mã dùng một trong 8 bản, vừa tăng dữ liệu khi huấn luyện, vừa tăng đa dạng khi giải.
 
-### 3.2 Đặc trưng động của nút (6 chiều)
+### 3.2 Đặc trưng động của nút (9 chiều)
 
 | Chỉ số | Giai đoạn 1 | Giai đoạn 2 |
 |---|---|---|
@@ -122,10 +124,15 @@ Cách vô hướng hóa này về lý thuyết chỉ nhắm tới các điểm P
 | 3 | 0 | thời gian xe bị kéo dài / thời gian còn dư, cắt trong [0, 2] |
 | 4 | hợp lệ (mask) | hợp lệ (mask) |
 | 5 | không còn chờ thăm (kể cả nút không phải nút đường) | nút thông tin không còn phục vụ được |
+| **6** | 0 | lợi ích biên `g_j = c · profit[j] / F1_REF` |
+| **7** | 0 | chi phí biên `k_j = c · (E_j − E_hiện tại) / F2_REF`, cắt trong [0, 10] |
+| **8** | 0 | `w1 · g_j − w2 · k_j`, cắt trong [−10, 10] |
+
+Ba đặc trưng 6–8 (bộ **v2**) cho mạng thấy lợi ích và chi phí của từng nút theo đúng thang của phần thưởng; `c` là số nút với tới được, để giá trị ở cỡ 1. Chúng bằng 0 với nút không hợp lệ.
 
 Ở giai đoạn 2, "nút hiện tại" là nút vừa được chọn vào sortie, hoặc đầu cung `a` nếu sortie còn rỗng.
 
-### 3.3 Đặc trưng toàn cục (12 chiều)
+### 3.3 Đặc trưng toàn cục (13 chiều)
 
 | Chỉ số | Ý nghĩa |
 |---|---|
@@ -140,20 +147,21 @@ Cách vô hướng hóa này về lý thuyết chỉ nhắm tới các điểm P
 | 8 | tổng giá trị còn khai thác được / F1_REF |
 | 9 | tỉ lệ nút đường chưa thăm |
 | **10–11** | **λ = (w1, w2)** |
+| **12** | chi phí của sortie đang mở theo thang phần thưởng: `c · E_hiện tại / F2_REF`, cắt ở 10 |
 
-Chỉ số 3–8 bằng 0 ở giai đoạn 1; chỉ số 9 bằng 0 ở giai đoạn 2.
+Chỉ số 3–8 và 12 bằng 0 ở giai đoạn 1; chỉ số 9 bằng 0 ở giai đoạn 2.
 
 ---
 
 ## 4. Kiến trúc mạng
 
-Mạng có d = 128, tổng cộng **913 153 tham số**:
+Mạng có d = 128, tổng cộng **913 665 tham số**:
 
 | Khối | Cấu tạo | Tham số |
 |---|---|---|
 | Encoder | Linear(12→d), 3 lớp Transformer (8 head, FFN 512), LayerNorm | 596 736 |
-| Khóa | Linear(6→d), 2 vector đặc biệt, embedding giai đoạn (dùng chung với ngữ cảnh) | 1 408 |
-| Ngữ cảnh | MLP toàn cục (12→d→d), MLP ghép (5d→d→d) | 116 736 |
+| Khóa | Linear(9→d), 2 vector đặc biệt, embedding giai đoạn (dùng chung với ngữ cảnh) | 1 792 |
+| Ngữ cảnh | MLP toàn cục (13→d→d), MLP ghép (5d→d→d) | 116 864 |
 | Glimpse | attention 8 head | 66 048 |
 | Adapter | FiLM theo λ và MLP residual | 66 432 |
 | Con trỏ | W_q, W_k, không bias | 32 768 |
@@ -184,7 +192,7 @@ Encoder chiếm khoảng 65% tham số nhưng chỉ phụ thuộc dữ liệu t�
 
 Mỗi hành động có một vector khóa:
 
-- **Nút**: vector tĩnh từ encoder cộng với phép chiếu của 6 đặc trưng động. Trạng thái mới được phản ánh mà không cần chạy lại encoder.
+- **Nút**: vector tĩnh từ encoder cộng với phép chiếu của 9 đặc trưng động. Trạng thái mới được phản ánh mà không cần chạy lại encoder.
 - **`SPEC0` và `SPEC1`**: hai vector học được, cộng với embedding giai đoạn. Vì vậy `SPEC0` mang nghĩa "kết thúc xe" ở giai đoạn 1 và "đóng sortie" ở giai đoạn 2.
 
 ### 4.3 Ngữ cảnh
@@ -247,9 +255,11 @@ Cả ba tập được sinh bởi cùng bộ sinh `data/data.py` và không trù
 
 ### 5.2 Thuật toán PPO
 
-Mỗi vòng trong 500 vòng gồm bốn bước.
+Mỗi vòng trong 800 vòng gồm bốn bước.
 
 **Bước 1. Thu thập.** Chọn ngẫu nhiên 4 instance. Trên mỗi instance, lấy 8 giá trị w1 ~ U(0, 1). Mỗi λ chạy 4 quỹ đạo lấy mẫu, mỗi quỹ đạo dùng một phép D4 khác nhau. Tổng cộng 32 quỹ đạo mỗi instance.
+
+**Episode phá–xây.** Với mỗi instance trong vòng, xác suất 0,5 (`p_repair`) episode không dựng lời giải từ đầu mà tập đúng việc mạng phải làm ở O2/O3: mạng lấy mẫu cha, O4 cải thiện cha tối đa 20 bước rồi đánh bóng, sau đó phá kiểu O2 (70%, ρ ~ U(0,2; 0,4)) hoặc lai kiểu O3 (30%). Phần giữ lại của cha được áp dụng bằng teacher forcing, mạng chỉ dựng phần bị phá. Bốn quỹ đạo của một nhóm dùng chung cha, phần phá và λ, nên lợi thế chỉ đo chất lượng phần mạng dựng.
 
 **Bước 2. Tính lợi thế.** Bốn quỹ đạo cùng λ tạo thành một nhóm và làm mốc so sánh cho nhau, theo ý tưởng của POMO:
 
@@ -281,13 +291,22 @@ Phép cắt ρ giữ cho chính sách mới không lệch quá xa chính sách �
 
 | Nhóm | Giá trị |
 |---|---|
-| Thu thập | `iters = 500`, `batch_inst = 4`, `n_traj = 32`, `baseline = group`, `group = 4` |
+| Thu thập | `iters = 800`, `batch_inst = 4`, `n_traj = 32`, `baseline = group`, `group = 4` |
 | Tối ưu | Adam, `lr = 1e-4` giảm cosine về `1e-5`, `epochs = 4`, `mb = 512`, `grad_clip = 1` |
 | PPO | `clip = 0.2`, `vf_coef = 0.5`, `vclip = 0` (tắt), `target_kl = 0.03`, `ent = 0.01 → 0.003` |
 | Critic | `gamma = 1`, `gae_lambda = 0.95`, `vf_detach` tự động |
-| Mạng | `d = 128`, `layers = 3`, `heads = 8`, `ffn = 512` |
+| Episode phá–xây | `p_repair = 0.5`, `repair_o3 = 0.3`, `repair_rho = [0.2, 0.4]`, `repair_ls = 20` |
+| Mạng | `d = 128`, `layers = 3`, `heads = 8`, `ffn = 512`, `feat = v2` |
 
-Checkpoint hiện tại là `rl/outputs/ppo/checkpoints/best.pt` (vòng 450, HV validation 0,746). File checkpoint chỉ lưu cấu hình mạng và chế độ chèn, không lưu các siêu tham số huấn luyện khác.
+**Checkpoint** (trong `rl/outputs/ppo/checkpoints/`, mạng R2, huấn luyện từ đầu 800 vòng, 4,45 giờ trên GPU):
+
+| File | Chọn theo | Vòng | val_HV |
+|---|---|---|---|
+| **`best_rep.pt`** (mạng chính, mặc định của mọi script) | val_REP: ΔHV khi thêm con của O2 vào 6 cha | 750 | 0,7548 |
+| `best.pt` | val_HV | 550 | 0,7590 |
+| `last.pt` | vòng cuối | 800 | 0,7532 |
+
+`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([tang_dong_gop_ppo.md](tang_dong_gop_ppo.md)), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
 
 **Tùy chọn huấn luyện**, mặc định tắt và không có trong cấu hình trên:
 
@@ -321,18 +340,17 @@ Bộ mô phỏng của `moo` tính lại mục tiêu và tính khả thi của m
 Lệnh chạy, trong thư mục `rl`:
 
 ```bash
-python ppo/train.py --out outputs/ppo/<tên>              # huấn luyện; không có --out sẽ ghi đè best.pt
+python ppo/train.py --out outputs/ppo/<tên>              # huấn luyện; mặc định lưu vào outputs/ppo/new
 python ppo/solve.py --subfolder S/N10                    # PPO độc lập
 python ppo/solve.py --subfolder S/N10 --nsga2            # NSGA-II + PPO, O1–O5
 ```
 
-### Mã giả
+Mã giả của PPOPS: [readrl.md](readrl.md) mục 5.4.
 
+### 5.4 Chi tiết cài đặt
 
-#### Chỗ tài liệu gốc chưa nêu rõ
+Theo [model.py](../rl/ppo/model.py):
 
-Cần đối chiếu `rl/ppo/model.py` trước khi dùng các chi tiết sau:
-
-- Hàm kích hoạt trong các MLP và FFN của Transformer.
-- Kích thước ẩn của `z` trong adapter (ký hiệu `·`), và `W1`, `W2` có bias hay không.
-- Các phép chiếu bên trong glimpse (mã giả xem đây là multi-head attention chuẩn).
+- Các MLP và FFN của Transformer dùng ReLU.
+- Trong adapter, `z` có 128 chiều; mọi phép chiếu (gồm `W1`, `W2`) đều có bias.
+- Glimpse là `nn.MultiheadAttention` chuẩn của PyTorch, 8 head.

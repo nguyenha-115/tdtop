@@ -22,6 +22,7 @@ class Ctx:
         self._aug = 0
         self.guide_p = 0.0
         self.prior_cache = {}
+        self.destroy = "arc"
 
     def next_aug(self):
         self._aug = (self._aug + 1) % self.n_aug
@@ -110,7 +111,31 @@ def carry_sorties(inst, child, parents):
     return guide, used
 
 
+def destroy_arcs(ctx, arcs, src, rho, w_empty=0.25):
+    """Chọn các cung bị phá của O2.
+    'arc'    (cũ): đều trên mọi cung, n_del = round(rho * số cung) -> hay phá trúng cung rỗng (con = cha).
+    'sortie' : n_del = round(rho * số cung có sortie), xác suất ∝ số nút trên cung (+ w_empty cho cung rỗng,
+               để thỉnh thoảng mở cung rỗng cho mạng thêm sortie mới); cha rỗng -> đều trên mọi cung."""
+    rng = ctx.rng
+    mode = getattr(ctx, "destroy", "arc")
+    if mode == "sortie":
+        w = np.array([float(sum(len(s) for s in src.get(a, []))) for a in arcs])
+        n_s = int((w > 0).sum())
+        if n_s > 0:
+            n_del = min(len(arcs), max(1, int(round(rho * n_s))))
+            p = w + w_empty
+            idx = rng.choice(len(arcs), n_del, replace=False, p=p / p.sum())
+            return {arcs[i] for i in idx}
+    n_del = min(len(arcs), max(1, int(round(rho * len(arcs)))))
+    return {arcs[i] for i in rng.choice(len(arcs), n_del, replace=False)}
+
+
 def o2_destroy_rebuild(ctx, parents, lams, rho, p_route=0.0):
+    sols, _ = ctx.decode(o2_specs(ctx, parents, lams, rho, p_route))
+    return sols
+
+
+def o2_specs(ctx, parents, lams, rho, p_route=0.0):
     specs = []
     for par, lam in zip(parents, lams):
         if p_route > 0 and ctx.rng.random() < p_route:
@@ -119,8 +144,7 @@ def o2_destroy_rebuild(ctx, parents, lams, rho, p_route=0.0):
         else:
             routes, src = par.routes, par.arcs
         arcs = all_arcs(routes)
-        n_del = min(len(arcs), max(1, int(round(rho * len(arcs)))))
-        gone = {arcs[i] for i in ctx.rng.choice(len(arcs), n_del, replace=False)}
+        gone = destroy_arcs(ctx, arcs, src, rho)
         guide, blocked = {}, []
         for key in arcs:
             if key in gone:
@@ -130,8 +154,7 @@ def o2_destroy_rebuild(ctx, parents, lams, rho, p_route=0.0):
                 blocked += s
         specs.append({"lam": lam, "route_guide": routes, "arc_guide": guide, "guide_free": True,
                       "blocked": blocked})
-    sols, _ = ctx.decode(specs)
-    return sols
+    return specs
 
 
 def _giant(routes):
@@ -201,6 +224,11 @@ def repair_routes(inst, routes, iters=60):
 
 
 def o3_route_crossover(ctx, pairs, lams):
+    sols, _ = ctx.decode(o3_specs(ctx, pairs, lams))
+    return sols
+
+
+def o3_specs(ctx, pairs, lams):
     inst = ctx.inst
     K = inst.K
     specs = []
@@ -211,8 +239,7 @@ def o3_route_crossover(ctx, pairs, lams):
         guide, used = carry_sorties(inst, child, (p1, p2))
         specs.append({"lam": lam, "route_guide": child, "arc_guide": guide, "guide_free": True,
                       "blocked": list(used)})
-    sols, _ = ctx.decode(specs)
-    return sols
+    return specs
 
 
 def _unserved(inst, arcs):

@@ -20,17 +20,18 @@ def set_device(name="auto"):
 
 
 class PPONet(nn.Module):
-    def __init__(self, d=128, layers=3, heads=8, ffn=512, C=10.0):
+    def __init__(self, d=128, layers=3, heads=8, ffn=512, C=10.0, dyn_dim=DYN, glob_dim=GLOB):
         super().__init__()
-        self.cfg = dict(d=d, layers=layers, heads=heads, ffn=ffn, C=C)
+        self.cfg = dict(d=d, layers=layers, heads=heads, ffn=ffn, C=C, dyn_dim=dyn_dim, glob_dim=glob_dim)
+        self.dyn_dim, self.glob_dim = dyn_dim, glob_dim
         self.d, self.C = d, C
         self.inp = nn.Linear(STATIC_DIM, d)
         layer = nn.TransformerEncoderLayer(d, heads, ffn, dropout=0.0, batch_first=True, norm_first=True)
         self.enc = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
         self.enc_norm = nn.LayerNorm(d)
         self.stage = nn.Embedding(2, d)
-        self.dyn = nn.Linear(DYN, d)
-        self.glob = nn.Sequential(nn.Linear(GLOB, d), nn.ReLU(), nn.Linear(d, d))
+        self.dyn = nn.Linear(dyn_dim, d)
+        self.glob = nn.Sequential(nn.Linear(glob_dim, d), nn.ReLU(), nn.Linear(d, d))
         self.ctx = nn.Sequential(nn.Linear(5 * d, d), nn.ReLU(), nn.Linear(d, d))
         self.spec = nn.Parameter(torch.randn(2, d) * 0.1)
         self.glimpse = nn.MultiheadAttention(d, heads, batch_first=True)
@@ -47,9 +48,9 @@ class PPONet(nn.Module):
         B = Ha.shape[0]
         ar = torch.arange(B, device=H.device)
         se = self.stage(bt["stage"])
-        keys = torch.cat([Ha + self.dyn(bt["dyn"]), self.spec[None] + se[:, None, :]], 1)
+        keys = torch.cat([Ha + self.dyn(bt["dyn"][..., :self.dyn_dim]), self.spec[None] + se[:, None, :]], 1)
         c = self.ctx(torch.cat([Ha.mean(1), Ha[ar, bt["cur"]], Ha[ar, bt["a"]], Ha[ar, bt["b"]],
-                                self.glob(glob) + se], -1))
+                                self.glob(glob[..., :self.glob_dim]) + se], -1))
         return keys, c
 
     def latent(self, H, bt):
@@ -82,6 +83,10 @@ class PPONet(nn.Module):
         from .env import Env
         ck = torch.load(path, map_location="cpu", weights_only=False)
         Env.INSERT = bool(ck.get("insert", False))
+        from .env import FEAT_DIMS
+        dims = (ck["cfg"].get("dyn_dim", DYN), ck["cfg"].get("glob_dim", GLOB))
+        if dims not in FEAT_DIMS.values():
+            raise RuntimeError(f"checkpoint dùng đặc trưng không được hỗ trợ (dyn, glob) = {dims}; hỗ trợ: {FEAT_DIMS}")
         net = PPONet(**ck["cfg"])
         missing, unexpected = net.load_state_dict(ck["state"], strict=False)
         bad = [k for k in missing if not k.startswith("adapter.")] + list(unexpected)

@@ -11,8 +11,8 @@ Mỗi nghiệm trên mặt Pareto:
     (59)-(60) năng lượng mỗi sortie <= pin                          (36)-(37) f1, f2 tính lại = f1, f2 ghi trong file
 Mỗi file: các nghiệm không trội nhau, HV tính lại = HV trong file, f1 lớn nhất <= f1 tối ưu của MILP (nếu có).
 
-    python verify.py                                  # S/N10: 6 thuật toán moo + ppoA2_lns + MILP
-    python verify.py --subfolder S/N20 L/N100 --rl ppoA2_lns ppoA2_o15
+    python verify.py                                  # S/N10: 6 thuật toán moo + R2_o15 + MILP
+    python verify.py --subfolder S/N20 L/N100 --rl R2_o15 rand_v2_o15
     python verify.py --selftest                       # cố ý làm hỏng nghiệm đúng, xem bộ kiểm tra có bắt được không
 Mã thoát 1 nếu có lỗi.
 """
@@ -300,12 +300,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subfolder", nargs="+", default=["S/N10"])
     ap.add_argument("--moo", nargs="*", default=MOO_ALGOS, help="thuật toán trong moo/result")
-    ap.add_argument("--rl", nargs="*", default=["ppoA2_lns"], help="cấu hình trong rl/outputs/compare")
+    ap.add_argument("--rl", nargs="*", default=["R2_o15"], help="cấu hình trong rl/outputs/compare")
     ap.add_argument("--show", type=int, default=5, help="số lỗi in chi tiết mỗi phương pháp")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
-        sys.exit(1 if selftest(a.subfolder[0], (a.rl or ["ppoA2_lns"])[0]) else 0)
+        sys.exit(1 if selftest(a.subfolder[0], (a.rl or ["R2_o15"])[0]) else 0)
 
     total = 0
     for sub in a.subfolder:

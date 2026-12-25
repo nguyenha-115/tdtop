@@ -53,11 +53,78 @@ def smooth(y, w):
     return np.convolve(y, k, "same") / np.convolve(np.ones_like(y), k, "same")
 
 
+def plot_full(path, out, window, plt):
+    """6 ô: val_HV, val_UT, phần thưởng, entropy, KL, mất mát critic (cần train_log.csv của ppo/train.py)."""
+    import csv
+    recs = list(csv.DictReader(read_text(path).splitlines()))
+    if len(recs) < 2:
+        raise SystemExit(f"{path}: chưa đủ dòng log (cần >= 2)")
+
+    def col(key):
+        v = [(int(r["it"]), float(r[key])) for r in recs if r.get(key)]
+        return np.array([a for a, _ in v]), np.array([b for _, b in v])
+
+    blue, n_it = "#2a78d6", int(recs[-1]["it"])
+    fig, axes = plt.subplots(3, 2, figsize=(12, 10.3), facecolor=SURFACE)
+    rx, ry = col("val_rep")
+    rep_it = rx[ry.argmax()] if len(rx) else None              # vòng được lưu làm best_rep.pt
+    for ax, key, title in zip(axes[0], ("val_hv", "val_ut"),
+                              ("val_HV (giải mã tham lam)", "val_UT (expected utility)")):
+        x, y = col(key)
+        ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
+        if not len(x):
+            continue
+        ax.plot(x, y, "-o", color=blue, lw=2, ms=4)
+        i = int(y.argmax())
+        txt = f"cao nhất {y[i]:.4f} (vòng {x[i]})" + ("\n= best.pt" if key == "val_hv" else "")
+        ax.plot(x[i], y[i], "o", ms=12, mfc="none", mec=INK, mew=1.5)
+        ax.annotate(txt, (x[i], y[i]), xytext=(0, -20), textcoords="offset points", ha="center", va="top",
+                    fontsize=9.5, color=INK)
+        if key == "val_hv" and rep_it is not None and rep_it in x:
+            j = int(np.where(x == rep_it)[0][0])
+            ax.plot(x[j], y[j], "s", ms=11, mfc="none", mec="#eb6834", mew=1.5)
+            ax.annotate(f"best_rep.pt\n{y[j]:.4f} (vòng {rep_it})", (x[j], y[j]), xytext=(0, -58),
+                        textcoords="offset points", ha="center", va="top", fontsize=9.5, color=INK,
+                        arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.8, "shrinkB": 7})
+        ax.annotate(f"{y[-1]:.4f}", (x[-1], y[-1]), xytext=(8, 0), textcoords="offset points", va="center",
+                    fontsize=9.5, color=INK)
+        ax.set_xlabel(f"vòng (đánh giá mỗi {x[1] - x[0]} vòng)" if len(x) > 1 else "vòng", color=INK2)
+    for ax, key, title in zip(axes[1:].flat, ("ret", "ent", "kl", "vloss"),
+                              ("Phần thưởng trung bình khi thu thập", "Entropy chính sách",
+                               "KL xấp xỉ (π_old ‖ π)", "Mất mát của critic")):
+        x, y = col(key)
+        ys = smooth(y, window)
+        ax.plot(x, y, color=blue, alpha=0.28, lw=0.8)
+        ax.plot(x, ys, color=blue, lw=2)
+        ax.annotate(f"{ys[-1]:.3g}", (x[-1], ys[-1]), xytext=(8, 0), textcoords="offset points", va="center",
+                    fontsize=9.5, color=INK)
+        if key in ("kl", "vloss"):
+            ax.set_ylim(0, max(np.quantile(y, 0.995), ys.max()) * 1.03)
+        ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
+        ax.set_xlabel("vòng", color=INK2)
+    for ax in axes.flat:
+        ax.set_facecolor(SURFACE)
+        ax.set_xlim(0, n_it * 1.09)
+        ax.grid(axis="y", color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.tick_params(colors=INK2, length=0, labelsize=9)
+    fig.text(0.015, 0.975, f"Log huấn luyện PPO – {path.parent.name}", fontsize=14, fontweight="bold", color=INK)
+    fig.text(0.015, 0.952, f"{n_it} vòng, {float(recs[-1]['t']) / 3600:.1f} giờ; bốn ô dưới: mờ = từng vòng, "
+             f"đậm = trung bình trượt {window} vòng; KL và critic cắt 0,5% giá trị cao nhất", fontsize=10, color=INK2)
+    fig.tight_layout(rect=(0, 0, 1, 0.945), h_pad=1.5, w_pad=2.5)
+    out = Path(out) if out else path.with_name("train_full.png")
+    fig.savefig(out, dpi=140, facecolor=SURFACE)
+    print(f"đã lưu {out}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("log", nargs="?", default=str(RL_DIR / "outputs" / "ppo" / "checkpoints" / "train_log.csv"))
     ap.add_argument("--out", default=None, help="file ảnh (mặc định: cùng thư mục, đuôi .png)")
     ap.add_argument("--window", type=int, default=5, help="cửa sổ làm mượt (số điểm log)")
+    ap.add_argument("--full", action="store_true", help="vẽ 6 ô -> train_full.png (chỉ với train_log.csv)")
     ap.add_argument("--show", action="store_true")
     a = ap.parse_args()
     if not a.show:
@@ -67,6 +134,11 @@ def main():
     path = Path(a.log)
     if not path.exists():
         raise SystemExit(f"không thấy {path}. Tạo log bằng: python ppo/train.py ... 2>&1 | tee outputs/logs/train.log")
+    if a.full:
+        plot_full(path, a.out, a.window, plt)
+        if a.show:
+            plt.show()
+        return
     rows = parse(path)
     if len(rows) < 2:
         raise SystemExit(f"{path}: chưa đủ dòng log dạng '[N..] it ../..  G=...' (cần >= 2)")

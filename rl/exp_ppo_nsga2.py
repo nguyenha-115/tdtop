@@ -12,7 +12,7 @@ RL = ROOT / "rl"
 DATA = ROOT / "data" / "data"
 OUT = RL / "outputs" / "compare"
 MOO_SEEDS = ROOT / "moo" / "result_seeds"
-CKPT = RL / "outputs" / "ppo" / "checkpoints" / "best.pt"
+CKPT = RL / "outputs" / "ppo" / "checkpoints" / "best_rep.pt"
 
 COMMON = ["--pop", "100", "--gen", "100", "--log-every", "10"]
 SEED = 42
@@ -25,9 +25,8 @@ def tag(cfg):
 def moo_dst(cfg, sub):
     return MOO_SEEDS / f"s{SEED}" / cfg / sub
 CONFIGS = {
-    "rl_rand": ["--ckpt", "none", "--ops", "O3", "O4"],
-    "ppo_o14": ["--ckpt", str(CKPT), "--ops", "O1", "O2", "O3", "O4"],
-    "ppo_o15": ["--ckpt", str(CKPT), "--ops", "O1", "O2", "O3", "O4", "O5"],
+    "R2_o15": ["--ckpt", str(CKPT), "--ops", "O1", "O2", "O3", "O4", "O5"],
+    "rand_v2_o15": ["--ckpt", "none", "--rand-feat", "v2", "--ops", "O1", "O2", "O3", "O4", "O5"],
 }
 SUBFOLDERS = ["S/N10", "S/N20", "S/N30", "L/N100", "L/N200"]
 

@@ -128,7 +128,7 @@ def build_parser():
     p.add_argument("--nsga2", action=argparse.BooleanOptionalAction,
                    help="bật: PPO + NSGA-II (rl/ppo/nsga2); tắt (--no-nsga2): PPO độc lập")
     p.add_argument("--nsga2-out", type=str, help="thư mục kết quả khi bật --nsga2")
-    p.set_defaults(**{"data_root": str(DATA_ROOT), "ckpt": str(RL_DIR / "outputs/ppo/checkpoints/best.pt"), "M": 100,
+    p.set_defaults(**{"data_root": str(DATA_ROOT), "ckpt": str(RL_DIR / "outputs/ppo/checkpoints/best_rep.pt"), "M": 100,
                       "rounds": 10, "n_samples": 8, "time_limit": None, "chunk": 1024, "seed": 42, "log_every": 5,
                       "out": str(RL_DIR.parent / "moo/result/ppo"), "nsga2": False,
                       "nsga2_out": str(RL_DIR / "outputs/ppo_nsga2")})

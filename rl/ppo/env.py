@@ -3,6 +3,9 @@ import numpy as np
 from .common import EPS, State, sortie_metrics
 
 DYN, GLOB = 6, 12
+# v2 (đặc trưng thang phần thưởng): env luôn tính đủ, mạng v1 chỉ đọc dyn_dim / glob_dim cột đầu
+DYN_FULL, GLOB_FULL = 9, 13
+FEAT_DIMS = {"v1": (DYN, GLOB), "v2": (DYN_FULL, GLOB_FULL)}
 INFEASIBLE_PENALTY = 1.0
 
 
@@ -251,8 +254,8 @@ class Env:
     def _observe(self, mask):
         I, P, n = self.I, self.P, self.n
         T = max(P.T, 1e-9)
-        dyn = np.zeros((n, DYN), np.float32)
-        glob = np.zeros(GLOB, np.float32)
+        dyn = np.zeros((n, DYN_FULL), np.float32)
+        glob = np.zeros(GLOB_FULL, np.float32)
         glob[10:12] = self.lam
         if self.stage == 1:
             cur, a, b = self.cur, self.cur, P.end
@@ -280,9 +283,19 @@ class Env:
             glob[4] = self.m / max(1, P.R[k])
             glob[5] = min(1.0, self.st.cnt[k] / max(1, P.cap[k]))
             glob[6] = len(self.seq) / 5.0
-            if self.seq:
-                glob[7] = sortie_metrics(P, self.seq, a, b, tg)[1] / P.theta
+            e_cur = sortie_metrics(P, self.seq, a, b, tg)[1] if self.seq else 0.0
+            glob[7] = e_cur / P.theta
             glob[8] = float((I.profit * self.avail).sum() / P.f1_ref)
+            # v2: lợi ích / chi phí biên theo đúng thang của phần thưởng (nhân c = số nút với tới được để ~O(1))
+            c = float(max(1, I.reach.sum()))
+            w1, w2 = self.lam
+            va = mask[:n]
+            gain = I.profit / P.f1_ref * c
+            cost = np.clip((E - e_cur) / P.f2_ref * c, 0.0, 10.0)
+            dyn[:, 6] = np.where(va, gain, 0.0)
+            dyn[:, 7] = np.where(va, cost, 0.0)
+            dyn[:, 8] = np.where(va, np.clip(w1 * gain - w2 * cost, -10.0, 10.0), 0.0)
+            glob[12] = min(10.0, e_cur / P.f2_ref * c)
         dyn[:, 4] = mask[:n]
         return {"stage": self.stage - 1, "cur": int(cur), "a": int(a), "b": int(b), "aug": self.aug,
                 "dyn": dyn, "glob": glob, "mask": mask}

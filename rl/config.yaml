@@ -5,8 +5,13 @@ ppo:
     count: 10
     data_seed: 1000
 
-    iters: 500
+    iters: 800
     device: cuda
+    feat: v2
+    p_repair: 0.5
+    repair_o3: 0.3
+    repair_rho: [0.2, 0.4]
+    repair_ls: 20
     batch_inst: 4
     n_traj: 32
 
@@ -40,7 +45,7 @@ ppo:
     ffn: 512
 
     init: null
-    out: outputs/ppo/checkpoints
+    out: outputs/ppo/new        # không trỏ vào checkpoints (mạng chính)
     save_every: 25
     eval_every: 25
     log_every: 1
@@ -49,7 +54,7 @@ ppo:
   solve:
     nsga2: false
     nsga2_out: outputs/ppo_nsga2
-    ckpt: outputs/ppo/checkpoints/best.pt
+    ckpt: outputs/ppo/checkpoints/best_rep.pt
     M: 100
     rounds: 10
     n_samples: 8
@@ -60,7 +65,7 @@ ppo:
     out: ../moo/result/ppo
 
   nsga2:
-    ckpt: outputs/ppo/checkpoints/best.pt
+    ckpt: outputs/ppo/checkpoints/best_rep.pt
     pop: 100
     gen: 100
     M: 100
@@ -79,6 +84,7 @@ ppo:
     ls_steps: 20
     o5_steps: 3
     polish: 0.5
+    rand_feat: v2
     seed: 42
     time_limit: null
     log_every: 5

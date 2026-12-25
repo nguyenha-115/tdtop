@@ -10,8 +10,7 @@ from plot_hv import MOO_ROOT, OUT_ROOT, RL_ROOT, ROOT, moo_curve, rl_curve
 DATA_ROOT = ROOT / "data" / "data"
 
 PROPOSED_LABEL = "PPOPS (proposed)"
-PROPOSED_DIRS = {"ppoA2_o15", "ppo_o15"}
-PROPOSED_SEED42 = "ppoA2_o15"
+PROPOSED = "R2_o15"               # rl/outputs/compare/R2_o15 (seed 42), R2_o15_s43 ... _s46
 MOO_ORDER = ["nsga2", "nsga3", "moead", "mode", "mopso", "pfgmoea"]
 MOO_LABEL = {"nsga2": "NSGA-II", "nsga3": "NSGA-III", "moead": "MOEA/D", "mode": "MODE",
              "mopso": "MOPSO", "pfgmoea": "PFG-MOEA"}
@@ -29,14 +28,17 @@ def methods_for(sub, moo_algos, seeds_dir=None):
             d = MOO_ROOT / a / sub
             if any(d.glob("*.json")):
                 out.append((MOO_LABEL.get(a, a.upper()), moo_curve, [d]))
-        d = RL_ROOT / PROPOSED_SEED42 / sub
+        d = RL_ROOT / PROPOSED / sub
         if any(d.glob("*.json")):
             out.append((PROPOSED_LABEL, rl_curve, [d]))
         return out
     found = {}
-    for m in moo_algos + sorted(PROPOSED_DIRS):
+    for m in moo_algos:
         base = seeds_dir / m
         found[m] = {p.name: p / sub for p in sorted(base.glob("s*")) if any((p / sub).glob("*.json"))}
+    dirs = {"s42": RL_ROOT / PROPOSED / sub}
+    dirs.update({p.name.rsplit("_", 1)[1]: p / sub for p in sorted(RL_ROOT.glob(f"{PROPOSED}_s*"))})
+    found[PROPOSED] = {s: d for s, d in dirs.items() if any(d.glob("*.json"))}
     found = {m: v for m, v in found.items() if v}
     if not found:
         return out
@@ -47,7 +49,7 @@ def methods_for(sub, moo_algos, seeds_dir=None):
         return out
     for m, v in found.items():
         dirs = [v[s] for s in seeds]
-        if m in PROPOSED_DIRS:
+        if m == PROPOSED:
             out.append((PROPOSED_LABEL, rl_curve, dirs))
         else:
             out.append((MOO_LABEL.get(m, m.upper()), moo_curve, dirs))

@@ -9,12 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "data"
 OUT = ROOT / "rl" / "outputs" / "seeds5"
-CKPT = ROOT / "rl" / "outputs" / "ppo" / "checkpoints" / "best.pt"
 
 MOO_ALGOS = ["nsga2", "nsga3", "moead", "mode", "mopso", "pfgmoea"]
-PPO = "ppo_o15"
-PPO_ARGS = ["--ckpt", str(CKPT), "--ops", "O1", "O2", "O3", "O4", "O5", "--no-init-net",
-            "--pop", "100", "--gen", "100", "--log-every", "10"]
 MOO_CODE = ("import sys, utils; from pathlib import Path; "
             "utils.RESULT_ROOT = Path(sys.argv[1]); utils.main(sys.argv[2:])")
 
@@ -26,24 +22,17 @@ def run_one(method, seed, sub, f):
         return method, seed, sub, f.name, "skip", 0.0
     log = OUT / "logs" / method / f"s{seed}" / sub / (f.stem + ".log")
     log.parent.mkdir(parents=True, exist_ok=True)
-    if method == PPO:
-        cmd = [sys.executable, "-m", "rl.ppo.nsga2", *PPO_ARGS, "--seed", str(seed),
-               "--subfolder", sub, "--filename", f.name, "--out", str(root)]
-        cwd = ROOT
-    else:
-        tmp = OUT / "_tmp" / method / f"s{seed}"
-        cmd = [sys.executable, "-c", MOO_CODE, str(tmp), "--algo", method, "--seed", str(seed),
-               "--subfolder", sub, "--filename", f.name]
-        cwd = ROOT / "moo"
+    tmp = OUT / "_tmp" / method / f"s{seed}"
+    cmd = [sys.executable, "-c", MOO_CODE, str(tmp), "--algo", method, "--seed", str(seed),
+           "--subfolder", sub, "--filename", f.name]
     env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "PYTHONIOENCODING": "utf-8"}
     t0 = time.time()
     with open(log, "w", encoding="utf-8") as fh:
-        rc = subprocess.run(cmd, cwd=cwd, env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
-    if method != PPO:
-        src = OUT / "_tmp" / method / f"s{seed}" / method / sub / f.name
-        if rc == 0 and src.exists():
-            res.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(src, res)
+        rc = subprocess.run(cmd, cwd=ROOT / "moo", env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
+    src = tmp / method / sub / f.name
+    if rc == 0 and src.exists():
+        res.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(src, res)
     return method, seed, sub, f.name, "ok" if rc == 0 and res.exists() else f"FAIL rc={rc}", time.time() - t0
 
 
@@ -51,17 +40,14 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--methods", nargs="+", default=[PPO] + MOO_ALGOS)
+    ap.add_argument("--methods", nargs="+", default=MOO_ALGOS)
     ap.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44, 45, 46])
     ap.add_argument("--subfolders", nargs="+", default=["L/N100", "L/N200"])
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
 
-    def weight(j):
-        m, _, s, _ = j
-        return (-int(s.split("N")[-1]), m != PPO)
     jobs = sorted([(m, sd, s, f) for sd in a.seeds for m in a.methods for s in a.subfolders
-                   for f in sorted((DATA / s).glob("*.json"))], key=weight)
+                   for f in sorted((DATA / s).glob("*.json"))], key=lambda j: -int(j[2].split("N")[-1]))
     print(f"{len(jobs)} lượt chạy, {a.workers} tiến trình song song -> {OUT}", flush=True)
     t0, done = time.time(), 0
     with ThreadPoolExecutor(a.workers) as ex:

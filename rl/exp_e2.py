@@ -10,17 +10,11 @@ from scipy.stats import wilcoxon
 
 import exp_ppo_nsga2 as X
 
-OPS = ["--ops", "O1", "O2", "O3", "O4", "O5"]
-NET, RAND = ["--ckpt", str(X.CKPT)], ["--ckpt", "none"]
-CFG = {
-    "ppoA2_o15": NET + OPS,
-    "rand_o15": RAND + OPS,
-}
-PAIRS = [("Mạng", "ppoA2_o15", "rand_o15")]
+CFG = {c: X.CONFIGS[c] for c in ("R2_o15", "rand_v2_o15")}
+PAIRS = [("Mạng", "R2_o15", "rand_v2_o15")]
 
 
 def run_all(seeds, subs, workers):
-    X.CONFIGS.update(CFG)
     for seed in seeds:
         X.SEED = seed
         jobs = [(c, s, f) for s in sorted(subs, key=lambda s: s[0] != "L")
@@ -84,7 +78,7 @@ def report(seeds, subs):
     for sub in subs:
         names, HV, T, EQ = load(seeds, sub)
         total = len(list((X.DATA / sub).glob("*.json")))
-        print(f"\n=== {sub}: {len(names)}/{total} instance đủ bốn cấu hình, seed {seeds} ===")
+        print(f"\n=== {sub}: {len(names)}/{total} instance đủ cả hai cấu hình, seed {seeds} ===")
         if not names:
             continue
         dist = np.array([n.split("_")[2] for n in names])

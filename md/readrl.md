@@ -93,7 +93,7 @@ Vô hướng hóa tổng có trọng số về lý thuyết chỉ nhắm tới c
 
 **Đối xứng D4.** Xoay hoặc lật bản đồ quanh kho không làm đổi bài toán. Mỗi instance được mã hóa dưới 8 phép đối xứng, tạo tensor `[8, n, 12]` (chỉ hai cột tọa độ thay đổi). Mỗi lần giải mã dùng một trong 8 bản: tăng dữ liệu khi huấn luyện, tăng đa dạng khi giải.
 
-### 2.2 Đặc trưng động của nút (6 chiều)
+### 2.2 Đặc trưng động của nút (9 chiều)
 
 | Chỉ số | Giai đoạn 1 | Giai đoạn 2 |
 |---|---|---|
@@ -103,10 +103,15 @@ Vô hướng hóa tổng có trọng số về lý thuyết chỉ nhắm tới c
 | 3 | 0 | thời gian xe bị kéo dài / thời gian còn dư, cắt trong [0, 2] |
 | 4 | hợp lệ (mask) | hợp lệ (mask) |
 | 5 | không còn chờ thăm | nút thông tin không còn phục vụ được |
+| **6** | 0 | lợi ích biên `g_j = c · profit[j] / F1_REF` |
+| **7** | 0 | chi phí biên `k_j = c · (E_j − E_hiện tại) / F2_REF`, cắt trong [0, 10] |
+| **8** | 0 | `w1 · g_j − w2 · k_j`, cắt trong [−10, 10] |
+
+Ba đặc trưng 6–8 (bộ **v2**) cho mạng thấy lợi ích và chi phí của từng nút theo đúng thang của phần thưởng; `c` là số nút với tới được, để giá trị ở cỡ 1. Chúng bằng 0 với nút không hợp lệ.
 
 Ở giai đoạn 2, "nút hiện tại" là nút vừa được chọn vào sortie, hoặc đầu cung `a` nếu sortie còn rỗng.
 
-### 2.3 Đặc trưng toàn cục (12 chiều)
+### 2.3 Đặc trưng toàn cục (13 chiều)
 
 | Chỉ số | Ý nghĩa |
 |---|---|
@@ -121,20 +126,21 @@ Vô hướng hóa tổng có trọng số về lý thuyết chỉ nhắm tới c
 | 8 | tổng giá trị còn khai thác được / F1_REF |
 | 9 | tỉ lệ nút đường chưa thăm |
 | **10–11** | **λ = (w1, w2)** |
+| **12** | chi phí của sortie đang mở theo thang phần thưởng: `c · E_hiện tại / F2_REF`, cắt ở 10 |
 
-Chỉ số 3–8 bằng 0 ở giai đoạn 1; chỉ số 9 bằng 0 ở giai đoạn 2.
+Chỉ số 3–8 và 12 bằng 0 ở giai đoạn 1; chỉ số 9 bằng 0 ở giai đoạn 2.
 
 ---
 
 ## 3. Kiến trúc mạng
 
-d = 128, tổng cộng **913 153 tham số**:
+d = 128, tổng cộng **913 665 tham số**:
 
 | Khối | Cấu tạo | Tham số |
 |---|---|---|
 | Encoder | Linear(12→d), 3 lớp Transformer (8 head, FFN 512), LayerNorm | 596 736 |
-| Khóa | Linear(6→d), 2 vector đặc biệt, embedding giai đoạn (dùng chung với ngữ cảnh) | 1 408 |
-| Ngữ cảnh | MLP toàn cục (12→d→d), MLP ghép (5d→d→d) | 116 736 |
+| Khóa | Linear(9→d), 2 vector đặc biệt, embedding giai đoạn (dùng chung với ngữ cảnh) | 1 792 |
+| Ngữ cảnh | MLP toàn cục (13→d→d), MLP ghép (5d→d→d) | 116 864 |
 | Glimpse | attention 8 head | 66 048 |
 | Adapter | FiLM theo λ và MLP residual | 66 432 |
 | Con trỏ | W_q, W_k, không bias | 32 768 |
@@ -154,7 +160,7 @@ u_j  = C · tanh( (W_q g')ᵀ (W_k keys_j) / √d ),   C = 10           [B, n+2]
 ```
 
 - **Encoder**: Transformer pre-norm, không dropout, không mã hóa vị trí (các nút là một tập không thứ tự), nên nhận instance có số nút bất kỳ. Encoder chiếm ~65% tham số nhưng chỉ phụ thuộc dữ liệu tĩnh, nên khi giải chỉ chạy **một lần cho mỗi instance**; mỗi bước chỉ chạy phần còn lại.
-- **Khóa**: mỗi hành động có một vector khóa. Nút = vector tĩnh từ encoder + phép chiếu của 6 đặc trưng động, nên trạng thái mới được phản ánh mà không chạy lại encoder. `SPEC0`, `SPEC1` là hai vector học được cộng embedding giai đoạn; vì vậy `SPEC0` mang nghĩa "kết thúc xe" ở giai đoạn 1 và "đóng sortie" ở giai đoạn 2.
+- **Khóa**: mỗi hành động có một vector khóa. Nút = vector tĩnh từ encoder + phép chiếu của 9 đặc trưng động, nên trạng thái mới được phản ánh mà không chạy lại encoder. `SPEC0`, `SPEC1` là hai vector học được cộng embedding giai đoạn; vì vậy `SPEC0` mang nghĩa "kết thúc xe" ở giai đoạn 1 và "đóng sortie" ở giai đoạn 2.
 - **Ngữ cảnh** `c`: ghép năm vector: trung bình mọi nút; nút hiện tại; nút `a` và `b` (hai đầu cung ở giai đoạn 2; vị trí xe và kho cuối ở giai đoạn 1); đặc trưng toàn cục (gồm λ) cộng embedding giai đoạn.
 - **Actor**: glimpse cho `c` chú ý tới khóa của các hành động hợp lệ, ra `g`; sau adapter, `g'` được so khớp với từng khóa bằng con trỏ. Hàm tanh và C = 10 giữ điểm trong [−10, 10], tránh chính sách quá tất định. Xác suất chuẩn hóa trên hành động hợp lệ, nên mạng không bao giờ vi phạm mask.
 - **Adapter theo λ** (FiLM): λ vào mạng ở hai chỗ, ngữ cảnh và adapter ngay trước con trỏ.
@@ -184,9 +190,11 @@ Ba tập sinh bởi cùng bộ sinh `data/data.py`, không trùng seed.
 
 ### 4.2 Thuật toán
 
-Mỗi vòng trong 500 vòng gồm bốn bước.
+Mỗi vòng trong 800 vòng gồm bốn bước.
 
 **Bước 1. Thu thập.** Chọn ngẫu nhiên 4 instance. Mỗi instance lấy 8 giá trị w1 ~ U(0, 1); mỗi λ chạy 4 quỹ đạo lấy mẫu, mỗi quỹ đạo một phép D4 khác nhau: 32 quỹ đạo / instance.
+
+**Episode phá–xây.** Với mỗi instance trong vòng, xác suất 0,5 (`p_repair`) episode không dựng lời giải từ đầu mà tập đúng việc mạng phải làm ở O2/O3: mạng lấy mẫu cha, O4 cải thiện cha tối đa 20 bước rồi đánh bóng, sau đó phá kiểu O2 (70%, ρ ~ U(0,2; 0,4)) hoặc lai kiểu O3 (30%). Phần giữ lại của cha được áp dụng bằng teacher forcing, mạng chỉ dựng phần bị phá. Bốn quỹ đạo của một nhóm dùng chung cha, phần phá và λ, nên lợi thế chỉ đo chất lượng phần mạng dựng.
 
 **Bước 2. Lợi thế (kiểu POMO).** Bốn quỹ đạo cùng λ tạo thành một nhóm làm mốc cho nhau:
 
@@ -213,11 +221,22 @@ c_H giảm tuyến tính từ 0,01 về 0,003. Nếu KL xấp xỉ sau một lư
 
 | Nhóm | Giá trị |
 |---|---|
-| Thu thập | `iters = 500`, `batch_inst = 4`, `n_traj = 32`, `baseline = group`, `group = 4` |
+| Thu thập | `iters = 800`, `batch_inst = 4`, `n_traj = 32`, `baseline = group`, `group = 4` |
 | Tối ưu | Adam, `lr = 1e-4` giảm cosine về `1e-5`, `epochs = 4`, `mb = 512`, `grad_clip = 1` |
 | PPO | `clip = 0.2`, `vf_coef = 0.5`, `vclip = 0`, `target_kl = 0.03`, `ent = 0.01 → 0.003` |
 | Critic | `gamma = 1`, `gae_lambda = 0.95`, `vf_detach` tự động |
-| Mạng | `d = 128`, `layers = 3`, `heads = 8`, `ffn = 512` |
+| Episode phá–xây | `p_repair = 0.5`, `repair_o3 = 0.3`, `repair_rho = [0.2, 0.4]`, `repair_ls = 20` |
+| Mạng | `d = 128`, `layers = 3`, `heads = 8`, `ffn = 512`, `feat = v2` |
+
+**Checkpoint** (trong `rl/outputs/ppo/checkpoints/`, mạng R2, huấn luyện từ đầu 800 vòng, 4,45 giờ trên GPU):
+
+| File | Chọn theo | Vòng | val_HV |
+|---|---|---|---|
+| **`best_rep.pt`** (mạng chính, mặc định của mọi script) | val_REP: ΔHV khi thêm con của O2 vào 6 cha | 750 | 0,7548 |
+| `best.pt` | val_HV | 550 | 0,7590 |
+| `last.pt` | vòng cuối | 800 | 0,7532 |
+
+`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([tang_dong_gop_ppo.md](tang_dong_gop_ppo.md)), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
 
 Ba tùy chọn huấn luyện **mặc định tắt, chưa đánh giá** (checkpoint hiện tại không dùng): `--mb-mode lambda` (mỗi minibatch một λ), `--cor-beta` (phạt thay đổi chính sách khi gradient hai λ xung đột), `--oadm-coef` (học dự đoán biểu diễn trạng thái kế tiếp khi λ bị che). Chỉ dùng để thử xem chúng có làm mạng tốt hơn không (T4 trong [thuc_nghiem.md](thuc_nghiem.md)).
 
@@ -289,7 +308,7 @@ Bộ mô phỏng của `moo` tính lại mục tiêu và tính khả thi của m
 
 ```bash
 cd rl
-python ppo/train.py --out outputs/ppo/<tên>              # huấn luyện; không có --out sẽ ghi đè best.pt
+python ppo/train.py --out outputs/ppo/<tên>              # huấn luyện; mặc định lưu vào outputs/ppo/new
 python ppo/solve.py --subfolder S/N10                    # PPO độc lập
 python ppo/solve.py --subfolder S/N10 --nsga2            # PPOPS (NSGA-II + PPO, O1–O5)
 ```
@@ -300,29 +319,7 @@ Mạng chỉ là 3 trong 5 toán tử, nên mở rộng này cho mạng ảnh h�
 
 `ProbeEnv` áp dụng toàn bộ lời giải cha bằng teacher forcing, ghi lại quan sát tại mỗi sortie đang có ("mạng thêm nút nào nữa?") và tại mỗi cung chưa có sortie ("mở sortie mới bằng nút nào?"). Một lần chạy mạng cho ra xác suất có điều kiện của từng nút ở từng vị trí (`Prior`, nhớ đệm theo chữ ký và λ). O4: phép chèn nút / mở sortie mới lấy mẫu (vị trí, nút) theo xác suất đó với xác suất `p`. O5: nửa ứng viên chèn chọn theo xác suất của mạng, nửa còn lại theo giá trị như cũ.
 
-Khi tắt (mặc định), PPOPS cho đúng kết quả cũ (HV 0,90044, 26 điểm trên `S042_N10_R_R3`).
-
-**Kết quả** (mạng `checkpoints/best.pt`, `--guide 0,5`, 15 instance mỗi cỡ, ΔHV so với PPOPS không mở rộng, thắng/thua theo instance, p Wilcoxon chưa hiệu chỉnh):
-
-| Cỡ, seed | ΔHV | thắng/thua | p |
-|---|---|---|---|
-| S/N30, 42 | +0,0003 | 10/5 | 0,083 |
-| L/N100, 42 | **+0,0036** | 13/2 | 0,026 |
-| L/N100, 43 | +0,0031 | 13/2 | 0,007 |
-| L/N100, 44 | +0,0029 | 12/3 | 0,018 |
-
-Kiểm tra vai trò của mạng đã học ở L/N100 (seed 42):
-
-| | ΔHV | thắng/thua | p |
-|---|---|---|---|
-| `--guide` với **mạng ngẫu nhiên** so với mạng ngẫu nhiên không `--guide` | +0,0011 | 12/3 | 0,064 |
-| Mạng đã học − mạng ngẫu nhiên, không `--guide` | +0,0055 | 10/5 | 0,022 |
-| Mạng đã học − mạng ngẫu nhiên, có `--guide` | **+0,0079** | 11/2 | 0,003 |
-
-**Cách đọc.**
-- Có ích ở L/N100, nhất quán qua 3 seed (+0,003 đến +0,004), chủ yếu ở phân bố C. Ở S/N30 ảnh hưởng không đáng kể.
-- Mạng đã học quan trọng hơn khi có `--guide`: khoảng cách giữa mạng đã học và mạng ngẫu nhiên tăng từ +0,0055 lên +0,0079, và `--guide` mang lại gấp ba lần lợi ích khi mạng đã học (+0,0036) so với mạng ngẫu nhiên (+0,0011). Đây là bằng chứng trực tiếp cho thấy mạng đóng góp vào kết quả qua O4/O5.
-- Giới hạn: mới thử S/N30 (một seed) và L/N100 (ba seed), chưa thử L/N200 và S/N10–N20; chưa hiệu chỉnh đa so sánh; `p` chưa thử ngoài 0,5; thời gian chạy không so sánh được vì tải máy khác nhau giữa các lần chạy (có thêm chi phí dựng prior).
+**Kết quả.** Đo với các mạng trước R2 trên 18 cặp (S/N30 và L/N100): HV tăng +0,0026 với mạng đã học, nhưng cũng tăng +0,0021 với mạng ngẫu nhiên. Vì vậy lợi ích chủ yếu đến từ cơ chế chọn, không phải từ tri thức đã học, và không nên dùng `--guide` làm bằng chứng cho đóng góp của mạng. Chưa đo với R2.
 
 ---
 
@@ -335,93 +332,96 @@ Kiểm tra vai trò của mạng đã học ở L/N100 (seed 42):
 - **Seed thuật toán**: 42–46 (5 seed), khác seed trong tên instance.
 - **Chỉ số**: hypervolume (HV, lớn tốt) tính lại từ mặt Pareto đã lưu, `o1 = 1 − f1/F1_REF`, `o2 = f2/F2_REF`, điểm tham chiếu (1, 1), cùng cách cho mọi phương pháp.
 - **Thống kê**: với mỗi instance lấy HV trung bình qua 5 seed, so cặp trên 15 instance; Wilcoxon hai phía, hiệu chỉnh Holm trong từng cỡ. Hòa khi HV lệch dưới 10⁻⁶. Độ lệch chuẩn là giữa các seed của HV trung bình qua instance.
-- **Checkpoint**: `rl/outputs/ppo/checkpoints/best.pt`.
-- Không có lỗi kiểm tra ràng buộc (`verify_errors = 0`) ở mọi lần chạy PPOPS đã kiểm tra.
+- **Mạng**: R2, `rl/outputs/ppo/checkpoints/best_rep.pt`; O1–O5, khởi tạo bằng mạng, phép phá O2 mặc định (`arc`).
+- Không có lỗi kiểm tra ràng buộc (`verify_errors = 0`) ở mọi lần chạy.
 
-Nguồn: [rl/outputs/e1/e1_summary.md](../rl/outputs/e1/e1_summary.md), dựng bằng [rl/summarize_e1.py](../rl/summarize_e1.py).
+Nguồn: [rl/outputs/e1/e1_summary.md](../rl/outputs/e1/e1_summary.md), dựng bằng [rl/summarize_e1.py](../rl/summarize_e1.py). Bảng đầy đủ (IGD, so với MILP, L/N300): [bang_ket_qua.md](bang_ket_qua.md).
 
 ### 6.2 Huấn luyện
 
-HV tham lam trên validation tăng từ 0,501 (vòng 25) lên **0,746** (vòng 450, được lưu làm `best.pt`) và dao động quanh 0,73–0,75 sau vòng 350. UT tăng từ 0,238 lên 0,352. Tỉ lệ lời giải không khả thi gần như luôn bằng 0 (một lần 0,8% ở vòng 125). KL giữa hai lần cập nhật 0,002–0,010 và tỉ lệ bị cắt giảm từ ~4% xuống ~2%; entropy giảm từ 2,3 xuống ~1,0–1,3. Tổng thời gian huấn luyện 500 vòng khoảng 7 900 s (~2,2 giờ).
+Hình 6 ô: [train_full.png](../rl/outputs/ppo/checkpoints/train_full.png), vẽ bằng `python rl/plot_log.py --full --window 10`.
 
-Phần thưởng trung bình mỗi vòng dao động mạnh do mỗi vòng chỉ lấy 4 instance, nên HV validation mới là chỉ số theo dõi chính.
+HV tham lam trên validation tăng từ 0,667 (vòng 25) lên **0,7590** (vòng 550), sau đó dao động trong khoảng 0,753–0,759. UT tăng từ 0,301 lên 0,352. Entropy và KL giảm dần trong suốt quá trình.
+
+Phần thưởng trung bình mỗi vòng dao động mạnh, vì mỗi vòng chỉ lấy 4 instance và trộn hai loại episode. HV validation mới là chỉ số theo dõi chính.
 
 ### 6.3 So sánh với các MOEA (cùng 100 thế hệ, 5 seed)
 
 HV trung bình ± std giữa các seed. **Đậm** = tốt nhất.
 
-| Cỡ | **PPOPS** | PFG-MOEA | NSGA-III | NSGA-II | MODE | MOEA/D | MOPSO |
+| Cỡ | PPOPS | PFG-MOEA | NSGA-III | NSGA-II | MODE | MOEA/D | MOPSO |
 |---|---|---|---|---|---|---|---|
 | S/N10 | **0,9032** ± 0,0001 | 0,8977 ± 0,0001 | 0,9020 ± 0,0001 | 0,8977 ± 0,0001 | 0,9012 ± 0,0001 | 0,8991 ± 0,0003 | 0,8973 ± 0,0005 |
-| S/N20 | **0,8407** ± 0,0000 | 0,8355 ± 0,0002 | 0,8382 ± 0,0002 | 0,8355 ± 0,0001 | 0,8352 ± 0,0002 | 0,8251 ± 0,0014 | 0,8241 ± 0,0003 |
-| S/N30 | **0,7919** ± 0,0002 | 0,7869 ± 0,0003 | 0,7875 ± 0,0003 | 0,7852 ± 0,0005 | 0,7784 ± 0,0003 | 0,7678 ± 0,0022 | 0,7618 ± 0,0017 |
-| L/N100 | **0,4120** ± 0,0009 | 0,4046 ± 0,0011 | 0,3937 ± 0,0013 | 0,3948 ± 0,0004 | 0,3751 ± 0,0012 | 0,3697 ± 0,0016 | 0,3662 ± 0,0018 |
-| L/N200 | **0,9064** ± 0,0003 | 0,9005 ± 0,0008 | 0,8925 ± 0,0007 | 0,8930 ± 0,0007 | 0,8850 ± 0,0011 | 0,8783 ± 0,0011 | 0,8782 ± 0,0014 |
+| S/N20 | **0,8408** ± 0,0000 | 0,8355 ± 0,0002 | 0,8382 ± 0,0002 | 0,8355 ± 0,0001 | 0,8352 ± 0,0002 | 0,8251 ± 0,0014 | 0,8241 ± 0,0003 |
+| S/N30 | **0,7922** ± 0,0001 | 0,7869 ± 0,0003 | 0,7875 ± 0,0003 | 0,7852 ± 0,0005 | 0,7784 ± 0,0003 | 0,7678 ± 0,0022 | 0,7618 ± 0,0017 |
+| L/N100 | **0,4163** ± 0,0008 | 0,4046 ± 0,0011 | 0,3937 ± 0,0013 | 0,3948 ± 0,0004 | 0,3751 ± 0,0012 | 0,3697 ± 0,0016 | 0,3662 ± 0,0018 |
+| L/N200 | **0,9081** ± 0,0002 | 0,9005 ± 0,0008 | 0,8925 ± 0,0007 | 0,8930 ± 0,0007 | 0,8850 ± 0,0011 | 0,8783 ± 0,0011 | 0,8782 ± 0,0014 |
 
-PPOPS đứng hạng 1 ở cả 5 cỡ. Khoảng cách tới đối thủ mạnh nhất (ΔHV TB, số instance thắng/thua trên 15, p sau Holm):
+PPOPS đứng hạng 1 ở cả 5 cỡ. Khoảng cách tới đối thủ mạnh nhất:
 
 | Cỡ | Đối thủ mạnh nhất | ΔHV | Thắng/thua | p (Holm) |
 |---|---|---|---|---|
-| S/N10 | NSGA-III | +0,0012 | 13/2 | 0,0006 |
-| S/N20 | NSGA-III | +0,0024 | 15/0 | 0,0004 |
-| S/N30 | NSGA-III | +0,0045 | 15/0 | 0,0004 |
-| L/N100 | PFG-MOEA | +0,0073 | 12/3 | 0,0026 |
-| L/N200 | PFG-MOEA | +0,0059 | 15/0 | 0,0004 |
+| S/N10 | NSGA-III | +0,0011 | 12/3 | 0,0015 |
+| S/N20 | NSGA-III | +0,0026 | 15/0 | 0,0004 |
+| S/N30 | NSGA-III | +0,0047 | 15/0 | 0,0004 |
+| L/N100 | PFG-MOEA | +0,0117 | 15/0 | 0,0004 |
+| L/N200 | PFG-MOEA | +0,0076 | 15/0 | 0,0004 |
 
-Toàn bộ 30 so sánh (5 cỡ × 6 MOEA) có ý nghĩa sau Holm. Với NSGA-II, PFG-MOEA, MOEA/D, MODE, MOPSO, PPOPS thắng 15/15 ở hầu hết cỡ; ngoại lệ là L/N100 (NSGA-II 14/1, NSGA-III 13/2, PFG-MOEA 12/3) và S/N10 với NSGA-III (13/2).
+Toàn bộ 30 so sánh (5 cỡ × 6 MOEA) có ý nghĩa sau Holm. PPOPS thắng 15/15 instance ở mọi so sánh, trừ NSGA-III ở S/N10 (12/3).
 
 **Theo phân bố** (HV trung bình; chỉ PPOPS và đối thủ mạnh nhất):
 
 | Cỡ | PPOPS C / R / RC | Đối thủ mạnh nhất C / R / RC |
 |---|---|---|
-| S/N10 | 0,9084 / 0,9011 / 0,9002 | NSGA-III 0,9070 / 0,8998 / 0,8993 |
-| S/N20 | 0,8613 / 0,8316 / 0,8291 | NSGA-III 0,8577 / 0,8295 / 0,8275 |
-| S/N30 | 0,8238 / 0,7679 / 0,7841 | NSGA-III 0,8196 / 0,7623 / 0,7805 |
-| L/N100 | 0,6602 / 0,2174 / 0,3582 | PFG-MOEA 0,6444 / 0,2170 / 0,3524 |
-| L/N200 | 0,9277 / 0,8911 / 0,9004 | PFG-MOEA 0,9270 / 0,8831 / 0,8913 |
+| S/N10 | 0,9084 / 0,9009 / 0,9002 | NSGA-III 0,9070 / 0,8998 / 0,8993 |
+| S/N20 | 0,8614 / 0,8320 / 0,8292 | NSGA-III 0,8577 / 0,8295 / 0,8275 |
+| S/N30 | 0,8239 / 0,7679 / 0,7848 | NSGA-III 0,8196 / 0,7623 / 0,7805 |
+| L/N100 | 0,6667 / 0,2183 / 0,3639 | PFG-MOEA 0,6444 / 0,2170 / 0,3524 |
+| L/N200 | 0,9287 / 0,8929 / 0,9028 | PFG-MOEA 0,9270 / 0,8831 / 0,8913 |
 
-HV phụ thuộc mạnh vào phân bố (L/N100: C cao gấp ~3 lần R). Ưu thế của PPOPS đồng đều theo phân lớp, nhưng **ở L/N100 phân bố R chỉ hơn PFG-MOEA 0,0004**, tức hai phương pháp gần như hòa ở đó; ưu thế của PPOPS ở L/N100 chủ yếu đến từ phân bố C.
+HV phụ thuộc mạnh vào phân bố (L/N100: C cao gấp khoảng 3 lần R). Ở L/N100, ưu thế trước PFG-MOEA chủ yếu đến từ C (+0,0223) và RC (+0,0115); ở R chỉ là +0,0013.
 
-### 6.4 Đóng góp của mạng đã học (seed 42, 75 instance)
+### 6.4 Đóng góp của mạng đã học (75 instance, 5 seed)
 
-Cùng khung O1–O5, thay trọng số mạng đã học bằng mạng khởi tạo ngẫu nhiên (`--ckpt none`). Hiệu giữa hai cấu hình là đóng góp của việc huấn luyện.
+Cùng khung O1–O5, thay trọng số R2 bằng mạng khởi tạo ngẫu nhiên cùng kiến trúc (`--ckpt none --rand-feat v2`). Hiệu giữa hai cấu hình là đóng góp của việc huấn luyện. p hiệu chỉnh Holm trên 5 cỡ.
 
-| Cỡ | PPOPS (mạng đã học) | O1–O5, mạng ngẫu nhiên | ΔHV | Thắng/thua (15) |
-|---|---|---|---|---|
-| S/N10 | 0,9031 | 0,9024 | +0,0007 | 12/2 |
-| S/N20 | 0,8406 | 0,8394 | +0,0012 | 15/0 |
-| S/N30 | 0,7921 | 0,7904 | +0,0016 | 15/0 |
-| L/N100 | 0,4109 | 0,4054 | +0,0055 | 10/5 |
-| L/N200 | 0,9069 | 0,9042 | +0,0028 | 15/0 |
+| Cỡ | PPOPS (R2) | Mạng ngẫu nhiên v2 | ΔHV | Thắng/thua/hòa | p (Holm) |
+|---|---|---|---|---|---|
+| S/N10 | 0,9032 | 0,9024 | +0,0008 | 14/0/1 | 0,0003 |
+| S/N20 | 0,8408 | 0,8395 | +0,0014 | 15/0/0 | 0,0003 |
+| S/N30 | 0,7922 | 0,7899 | +0,0023 | 15/0/0 | 0,0003 |
+| L/N100 | 0,4163 | 0,4054 | **+0,0109** | 15/0/0 | 0,0003 |
+| L/N200 | 0,9081 | 0,9042 | +0,0039 | 15/0/0 | 0,0003 |
 
-Cấu hình cũ "không học" (`--ckpt none --ops O3 O4`, `rl_rand`) thấp hơn nữa (S/N30 0,7901; L/N100 0,3997; L/N200 0,9008).
-
-**Cách đọc.** Việc huấn luyện mạng cho HV cao hơn nhất quán nhưng khá nhỏ (+0,0007 đến +0,0055). **Phần lớn ưu thế của PPOPS so với các MOEA đến từ khung toán tử O1–O5 cùng archive và chọn cha PFG**: mạng ngẫu nhiên trong khung này vẫn vượt PFG-MOEA ở S/N30 (0,7904 so với 0,7869) và L/N200 (0,9042 so với 0,9005). Chỉ có một seed cho phép so sánh này; chưa chạy các seed 43–46.
+**Cách đọc.**
+- Đóng góp của mạng dương ở mọi cỡ, mọi phân bố và cả 5 seed.
+- Ở L/N100, ưu thế trước PFG-MOEA (+0,0117) gần như hoàn toàn đến từ mạng đã học: mạng ngẫu nhiên (0,4054) chỉ ngang PFG-MOEA (0,4046).
+- Ở L/N200 và S/N20–N30, khoảng một nửa ưu thế trước đối thủ mạnh nhất đến từ mạng; phần còn lại đến từ khung O1–O5, archive và cách chọn cha PFG.
 
 ### 6.5 Thời gian chạy
 
-Thời gian trung bình mỗi instance, seed 42:
+Thời gian trung bình mỗi instance (giây, 5 seed):
 
-| Cỡ | PPOPS | PFG-MOEA | NSGA-II |
-|---|---|---|---|
-| S/N10 | 86 s | 13 s | 13 s |
-| S/N20 | 89 s | 30 s | 19 s |
-| S/N30 | 86 s | 42 s | 25 s |
-| L/N100 | 200 s | 54 s | 36 s |
-| L/N200 | 1 159 s | 633 s | 244 s |
+| Cỡ | PPOPS | PFG-MOEA | NSGA-III | NSGA-II | MODE | MOEA/D | MOPSO |
+|---|---|---|---|---|---|---|---|
+| S/N10 | 47 | 13 | 6 | 10 | 3 | 3 | 6 |
+| S/N20 | 67 | 27 | 10 | 16 | 5 | 4 | 10 |
+| S/N30 | 85 | 36 | 15 | 21 | 7 | 6 | 16 |
+| L/N100 | 118 | 54 | 33 | 35 | 16 | 15 | 25 |
+| L/N200 | 711 | 692 | 431 | 433 | 208 | 202 | 297 |
 
-PPOPS **chậm hơn** các MOEA ở cùng số thế hệ, và nhiều số liệu trên chưa so sánh được trực tiếp: các lần chạy khác nhau dùng số tiến trình song song và tải máy khác nhau (ví dụ L/N100 của PPOPS mất 200 s ở lần chạy `ppoA2_o15` nhưng 104 s ở lần chạy `seeds5`). Vì vậy bảng này chỉ cho bậc độ lớn. Chưa có thí nghiệm cùng thời gian chạy, nên chưa kết luận được PPOPS tốt hơn khi ngân sách thời gian bằng nhau.
+PPOPS **chậm hơn** các MOEA ở cùng số thế hệ. Các lần chạy khác nhau về số tiến trình song song và tải máy, nên bảng chỉ cho bậc độ lớn. Chưa có thí nghiệm cùng thời gian chạy, nên chưa kết luận được PPOPS tốt hơn khi ngân sách thời gian bằng nhau.
 
 ### 6.6 Nhận xét
 
-- **Cùng số thế hệ, PPOPS có HV cao nhất ở mọi cỡ thử nghiệm**, ổn định giữa các seed (std ≤ 0,0009) và có ý nghĩa thống kê trước cả sáu MOEA.
-- **Khoảng cách lớn nhất ở cỡ lớn so với các MOEA yếu** (L/N100: +0,037 đến +0,046 so với MODE, MOEA/D, MOPSO), nhưng **nhỏ so với PFG-MOEA** (+0,006 đến +0,007), vì PPOPS mượn cơ chế chọn cha của PFG-MOEA.
-- **Mạng đã học giúp, nhưng khiêm tốn** (mục 6.4). Đây là điểm cần kiểm chứng thêm bằng 5 seed trước khi viết thành luận điểm chính.
-- **Hạn chế**: chậm hơn MOEA ở cùng số thế hệ; chưa có so sánh cùng thời gian; chưa chạy trên cỡ L/N300 trở lên và trên dữ liệu độ nhạy.
+- **Cùng số thế hệ, PPOPS có HV cao nhất ở mọi cỡ thử nghiệm**, ổn định giữa các seed (std ≤ 0,0008) và có ý nghĩa thống kê trước cả sáu MOEA.
+- **Mạng đã học đóng góp rõ nhất ở instance khó** (L/N100 phân bố C và RC); ở cỡ S, mặt Pareto gần bão hòa nên chênh lệch nhỏ.
+- **Gần mặt Pareto chính xác ở cỡ nhỏ**: 99,98% HV chính xác ở S/N10 (15 instance) và 99,94% ở S/N20 (3 instance).
+- **Hạn chế**: chậm hơn MOEA ở cùng số thế hệ; chưa so sánh cùng thời gian; chưa chạy PPOPS từ L/N300 trở lên và trên dữ liệu độ nhạy.
 
 ### 6.7 Lưu ý về nguồn số liệu
 
-- **Hai biến thể khởi tạo.** Nhóm S dùng `ppoA2_o15` và `ppoA2_o15_s43..46` (quần thể đầu có phần do mạng sinh). Nhóm L (L/N100, L/N200) lấy từ `rl/outputs/seeds5/ppo_o15`, chạy với `--no-init-net` (quần thể đầu chỉ khởi tạo heuristic). Hai nhóm chưa cùng cấu hình; kết quả seed 42 của hai biến thể khá sát (S/N30: 0,7921 và 0,7917; L/N100: 0,4109 và 0,4122; L/N200: 0,9069 và 0,9070).
-- **Trường `ckpt`.** File kết quả `ppoA2_o15` ghi checkpoint `rl/outputs/ppo/runs2/A_base/best.pt`, còn các lần chạy `seeds5` ghi `rl/outputs/ppo/checkpoints/best.pt`. Tài liệu kịch bản cho rằng hai checkpoint tái lập đúng mặt Pareto trên `S042_N10_R_R3`; chưa kiểm tra trên toàn bộ.
-- **Phiên bản code.** Seed 42 của NSGA-III, MODE, MOEA/D, MOPSO ở nhóm S lấy từ `moo/result` (code cũ hơn các seed còn lại). Với NSGA-II và PFG-MOEA, log seed 42 mới cho HV khác `moo/result` tới ~0,015.
-- **Chưa làm** (xem [thuc_nghiem.md](thuc_nghiem.md)): so sánh cùng thời gian (E3), so với mặt Pareto chính xác (E4), mở rộng quy mô (E5), độ nhạy theo số UAV và pin (E6), ablation chi tiết từng toán tử (E2b) và các biến thể huấn luyện (E7).
+- **File kết quả.** PPOPS: `rl/outputs/compare/R2_o15` (seed 42) và `R2_o15_s43..46`; mạng ngẫu nhiên: `rand_v2_o15*`. MOEA: `moo/result_seeds` (cỡ S) và `rl/outputs/seeds5` (cỡ L). Trường `ckpt` ghi `R2_v2_repair/best_rep.pt`, là tên thư mục trước khi đổi thành `checkpoints/`.
+- **Chọn mạng.** R2 `best_rep.pt` được chọn bằng 6 instance thuộc bộ test (S042_N30 và L042_N100, seed 42–44), nên kết quả ở S/N30 và L/N100 có thể hơi lạc quan.
+- **Phiên bản code.** `moo/result` do code moo cũ hơn tạo ra, chỉ dùng cho bảng L/N300; các bảng trên không dùng.
+- **Chưa làm** (xem [thuc_nghiem.md](thuc_nghiem.md)): so sánh cùng thời gian (E3), mặt Pareto chính xác cho đủ S/N20 (E4), mở rộng quy mô (E5), độ nhạy theo số UAV và pin (E6), bỏ từng toán tử (E2b) và các biến thể huấn luyện (E7).

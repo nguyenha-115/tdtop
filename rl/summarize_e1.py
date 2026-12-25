@@ -21,7 +21,7 @@ WARN = set()
 
 def src_dir(method, sub, seed, seeds_dir):
     if method == "ppops":
-        return seeds_dir / "ppo_o15" / f"s{seed}" / sub, "rl"
+        return ROOT / "rl/outputs/compare" / ("R2_o15" if seed == 42 else f"R2_o15_s{seed}") / sub, "rl"
     if sub.startswith("L"):
         return seeds_dir / method / f"s{seed}" / sub, "moo"
     d = MOO_SEEDS / f"s{seed}" / method / sub

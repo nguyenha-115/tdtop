@@ -9,15 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 RL_ROOT = ROOT / "rl" / "outputs" / "compare"
 MOO_ROOT = ROOT / "moo" / "result"
 OUT_ROOT = ROOT / "rl" / "outputs" / "figs"
-EXTRA_RL = {"ppo_nsga2": ROOT / "rl" / "outputs" / "ppo_nsga2",
-            "ppo_nsga2_offline": ROOT / "rl" / "outputs" / "ppo_nsga2_offline"}
+EXTRA_RL = {"ppo_nsga2": ROOT / "rl" / "outputs" / "ppo_nsga2"}
 SUBS = ["S/N10", "S/N20", "S/N30", "L/N100"]
 RL_TO_MOO = 1.1 * 1.1 - 1.0
-RL_NAMES = {"pure": "NSGA-II thuần (rl)", "trained": "POMO cũ", "pomo_samedata": "POMO train lại",
-            "ppo_weighted": "PPO weighted", "ppo_o5_offline": "PPO offline O1-O5",
-            "ppo_nsga2": "PPO+NSGA-II online (O1-O5)",
-            "ppo_nsga2_offline": "PPO+NSGA-II offline (O1-O5)"}
-RL_SKIP = {"trained", "pomo_samedata"}
+RL_NAMES = {"R2_o15": "PPOPS (R2)", "rand_v2_o15": "PPOPS (mạng ngẫu nhiên v2)", "ppo_nsga2": "PPOPS (ppo_nsga2)"}
+RL_DEFAULT = ["R2_o15", "rand_v2_o15"]
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b",
           "#e377c2", "#17becf", "#bcbd22", "#7f7f7f", "#393b79", "#637939"]
 
@@ -165,13 +161,13 @@ def main(argv=None):
                     help="Một hoặc nhiều nhóm, vd S/N10 L/N100; thư mục cha (S, L) = mọi nhóm con bên trong. "
                          "Mặc định: S/N10 S/N20 S/N30 L/N100")
     ap.add_argument("--filename", type=str, default=None, help="Chỉ vẽ một instance (không lấy trung bình)")
-    ap.add_argument("--rl", nargs="+", default=None, help="Cấu hình trong rl/outputs/compare (mặc định: tất cả trừ POMO)")
+    ap.add_argument("--rl", nargs="+", default=None, help="Cấu hình trong rl/outputs/compare (mặc định: R2_o15 rand_v2_o15, seed 42)")
     ap.add_argument("--moo", nargs="+", default=None, help="Thuật toán trong moo/result (mặc định: tất cả)")
     ap.add_argument("--x", default="gen", choices=["gen", "time"], help="Trục x")
     ap.add_argument("--out", type=str, default=None, help="File ảnh (mặc định rl/outputs/figs/...)")
     args = ap.parse_args(argv)
 
-    rl_cfgs = args.rl or [c for c in list_dirs(RL_ROOT) if c not in RL_SKIP] + list(EXTRA_RL)
+    rl_cfgs = args.rl or RL_DEFAULT
     moo_algos = args.moo or list_dirs(MOO_ROOT)
     args.subfolder = expand_subfolders(args.subfolder, rl_cfgs, moo_algos)
     if not args.subfolder:

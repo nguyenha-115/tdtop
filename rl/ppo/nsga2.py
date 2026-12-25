@@ -258,6 +258,12 @@ def run(inst, policy, args, log=print):
     t0 = time.time()
     ctx = ops.Ctx(inst, policy, rng, Lam, 1 if args.no_aug else N_AUG, args.scalar)
     ctx.guide_p = args.guide
+    ctx.destroy = getattr(args, "o2_destroy", "arc")
+    adapter = None
+    if getattr(args, "adapt_every", 0):
+        from .adapt import OnlineAdapter
+        adapter = OnlineAdapter(ctx, every=args.adapt_every, lr=args.adapt_lr, n_sols=args.adapt_sols,
+                                steps=args.adapt_steps, params=args.adapt_params, ent=args.adapt_ent)
 
     pop = init_population(ctx, args.pop, Lam) if getattr(args, "init_net", True) else []
     archive = Archive()
@@ -307,11 +313,16 @@ def run(inst, policy, args, log=print):
         archive.add(uniq)
         pop = nsga2_select(pop + uniq, args.pop)
         rank_crowd(pop)
+        if adapter is not None and adapter.due(g):
+            for s, l in zip(archive.sols, assign_lambda(P, *([np.array([[x.f1, x.f2] for x in archive.sols])] * 2),
+                                                        Lam, args.scalar)):
+                s.lam = l
+            adapter.update(archive.sols)
         hist.append((g, out.hv(), len(out.sols), time.time() - t0))
         if g % args.log_every == 0 or g == args.gen:
             pr = ",".join(f"{o}:{p:.2f}" for o, p in zip(sel_ops, selector.probs()))
             log(f"gen {g}: |A|={len(out.sols)} HV={hist[-1][1]:.4f} new={len(uniq)} ops[{pr}] "
-                f"t={time.time() - t0:.1f}s")
+                f"t={time.time() - t0:.1f}s" + (f" nll={adapter.last_loss:.3f}" if adapter and adapter.last_loss else ""))
     return out, hist, time.time() - t0
 
 
@@ -340,6 +351,9 @@ def build_parser():
                    help="O4 = tìm kiếm cục bộ Pareto: trả thêm mọi lời giải trung gian vào được archive")
     p.add_argument("--o4-archive", type=float, help="tỉ lệ cha O4 lấy từ archive theo lưới PFG (0 = chỉ quần thể)")
     p.add_argument("--o2-route", type=float, help="O2: xác suất đột biến lộ trình xe tải trước khi phá-xây")
+    p.add_argument("--o2-destroy", choices=["arc", "sortie"],
+                   help="O2: arc = phá đều trên mọi cung (cũ, hay trúng cung rỗng -> con trùng cha); "
+                        "sortie = phá cung có sortie, xác suất theo số nút")
     p.add_argument("--o4-route", type=float, help="O4: xác suất mỗi bước là phép đi trên lộ trình xe tải")
     p.add_argument("--o4-extreme", type=float, help="O4: tỉ lệ lần gọi tăng cường điểm f1 lớn nhất của archive")
     p.add_argument("--GK", type=int, help="PFG: số ô lưới mỗi mục tiêu")
@@ -350,14 +364,23 @@ def build_parser():
                    help="sinh quần thể đầu bằng mạng (O1); --no-init-net = chỉ khởi tạo heuristic kiểu moo")
     p.add_argument("--guide", type=float,
                    help="hướng A: xác suất O4/O5 dùng tri thức của mạng (chọn nút / vị trí theo xác suất mạng); 0 = tắt")
+    p.add_argument("--rand-feat", choices=["v1", "v2"], help="kiến trúc của mạng ngẫu nhiên khi --ckpt none")
+    p.add_argument("--adapt-every", type=int,
+                   help="thích nghi trực tuyến: cứ N thế hệ mạng học bắt chước archive (0 = tắt)")
+    p.add_argument("--adapt-lr", type=float)
+    p.add_argument("--adapt-sols", type=int, help="số lời giải archive mỗi lần thích nghi")
+    p.add_argument("--adapt-steps", type=int, help="số lượt qua dữ liệu mỗi lần thích nghi")
+    p.add_argument("--adapt-params", choices=["adapter", "head", "dec"])
+    p.add_argument("--adapt-ent", type=float, help="thưởng entropy khi thích nghi (giữ đa dạng cho O1)")
     p.add_argument("--seed", type=int)
     p.add_argument("--time-limit", type=float)
     p.add_argument("--log-every", type=int)
     p.add_argument("--out", type=str)
-    p.set_defaults(data_root=str(DATA_ROOT), ckpt=str(RL_DIR / "outputs/ppo/checkpoints/best.pt"), pop=100, gen=100, M=100,
+    p.set_defaults(data_root=str(DATA_ROOT), ckpt=str(RL_DIR / "outputs/ppo/checkpoints/best_rep.pt"), pop=100, gen=100, M=100,
                    ops=list(ops.OPS), rho=[0.2, 0.4], ls_steps=20, scalar="weighted", polish=0.5, o5_steps=3,
-                   mating="pfg", GK=10, sigma=0.01, pls=True, o4_archive=0.5, o2_route=0.3, o4_route=0.3,
-                   o4_extreme=0.1, guide=0.0, init_heur=True, init_net=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
+                   mating="pfg", GK=10, sigma=0.01, pls=True, o4_archive=0.5, o2_route=0.3, o2_destroy="arc", o4_route=0.3,
+                   o4_extreme=0.1, guide=0.0, rand_feat="v2", adapt_every=0, adapt_lr=1e-3, adapt_sols=48,
+                   adapt_steps=2, adapt_params="head", adapt_ent=0.0, init_heur=True, init_net=True, seed=42, time_limit=None, log_every=5, out=str(RL_DIR / "outputs/ppo_nsga2"))
     cfg_path = sys.argv[sys.argv.index("--config") + 1] if "--config" in sys.argv else None
     p.set_defaults(**load_config("nsga2", cfg_path))
     return p
@@ -365,9 +388,11 @@ def build_parser():
 
 def load_policy(args):
     if str(args.ckpt).lower() == "none":
+        from .env import FEAT_DIMS
         torch.manual_seed(args.seed)
         Env.INSERT = True
-        return PPONet()
+        dd, gd = FEAT_DIMS[getattr(args, "rand_feat", "v1")]
+        return PPONet(dyn_dim=dd, glob_dim=gd)
     net, _ = PPONet.load(args.ckpt)
     return net
 
@@ -411,7 +436,11 @@ def main(argv=None):
         print(f"-> {len(front)} điểm Pareto, HV={archive.hv():.4f}, thời gian {el:.1f}s, lỗi verify={errs}", flush=True)
         res = {"instance": f.name, "mode": "offline", "ckpt": str(args.ckpt), "ops": args.ops,
                "init_heur": bool(args.init_heur), "init_net": bool(args.init_net), "mating": args.mating,
-               "guide": args.guide,
+               "guide": args.guide, "o2_destroy": args.o2_destroy,
+               "policy_dims": [int(policy.dyn_dim), int(policy.glob_dim)],
+               "rand_feat": args.rand_feat if str(args.ckpt).lower() == "none" else None,
+               "adapt": {"every": args.adapt_every, "lr": args.adapt_lr, "sols": args.adapt_sols,
+                         "steps": args.adapt_steps, "params": args.adapt_params, "ent": args.adapt_ent},
                "pop": args.pop, "seed": args.seed,
                "time": el, "hv": archive.hv(), "hv_ref": list(HV_REF),
                "verify_errors": errs, "history": [{"gen": g, "hv": h, "archive": a, "t": t} for g, h, a, t in hist],
