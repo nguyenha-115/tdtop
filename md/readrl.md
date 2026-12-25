@@ -236,7 +236,7 @@ c_H giảm tuyến tính từ 0,01 về 0,003. Nếu KL xấp xỉ sau một lư
 | `best.pt` | val_HV | 550 | 0,7590 |
 | `last.pt` | vòng cuối | 800 | 0,7532 |
 
-`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([tang_dong_gop_ppo.md](tang_dong_gop_ppo.md)), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
+`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([bang_ket_qua.md](bang_ket_qua.md) bảng 6), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
 
 Ba tùy chọn huấn luyện **mặc định tắt, chưa đánh giá** (checkpoint hiện tại không dùng): `--mb-mode lambda` (mỗi minibatch một λ), `--cor-beta` (phạt thay đổi chính sách khi gradient hai λ xung đột), `--oadm-coef` (học dự đoán biểu diễn trạng thái kế tiếp khi λ bị che). Chỉ dùng để thử xem chúng có làm mạng tốt hơn không (T4 trong [thuc_nghiem.md](thuc_nghiem.md)).
 
@@ -351,9 +351,9 @@ HV trung bình ± std giữa các seed. **Đậm** = tốt nhất.
 
 | Cỡ | PPOPS | PFG-MOEA | NSGA-III | NSGA-II | MODE | MOEA/D | MOPSO |
 |---|---|---|---|---|---|---|---|
-| S/N10 | **0,9032** ± 0,0001 | 0,8977 ± 0,0001 | 0,9020 ± 0,0001 | 0,8977 ± 0,0001 | 0,9012 ± 0,0001 | 0,8991 ± 0,0003 | 0,8973 ± 0,0005 |
-| S/N20 | **0,8408** ± 0,0000 | 0,8355 ± 0,0002 | 0,8382 ± 0,0002 | 0,8355 ± 0,0001 | 0,8352 ± 0,0002 | 0,8251 ± 0,0014 | 0,8241 ± 0,0003 |
-| S/N30 | **0,7922** ± 0,0001 | 0,7869 ± 0,0003 | 0,7875 ± 0,0003 | 0,7852 ± 0,0005 | 0,7784 ± 0,0003 | 0,7678 ± 0,0022 | 0,7618 ± 0,0017 |
+| S/N10 | **0,9032** ± 0,0001 | 0,9020 ± 0,0001 | 0,9020 ± 0,0001 | 0,9020 ± 0,0001 | 0,9012 ± 0,0001 | 0,8991 ± 0,0003 | 0,8973 ± 0,0005 |
+| S/N20 | **0,8408** ± 0,0000 | 0,8388 ± 0,0002 | 0,8382 ± 0,0002 | 0,8385 ± 0,0001 | 0,8352 ± 0,0002 | 0,8251 ± 0,0014 | 0,8241 ± 0,0003 |
+| S/N30 | **0,7922** ± 0,0001 | 0,7899 ± 0,0002 | 0,7875 ± 0,0003 | 0,7877 ± 0,0003 | 0,7784 ± 0,0003 | 0,7678 ± 0,0022 | 0,7618 ± 0,0017 |
 | L/N100 | **0,4163** ± 0,0008 | 0,4046 ± 0,0011 | 0,3937 ± 0,0013 | 0,3948 ± 0,0004 | 0,3751 ± 0,0012 | 0,3697 ± 0,0016 | 0,3662 ± 0,0018 |
 | L/N200 | **0,9081** ± 0,0002 | 0,9005 ± 0,0008 | 0,8925 ± 0,0007 | 0,8930 ± 0,0007 | 0,8850 ± 0,0011 | 0,8783 ± 0,0011 | 0,8782 ± 0,0014 |
 
@@ -361,21 +361,21 @@ PPOPS đứng hạng 1 ở cả 5 cỡ. Khoảng cách tới đối thủ mạnh
 
 | Cỡ | Đối thủ mạnh nhất | ΔHV | Thắng/thua | p (Holm) |
 |---|---|---|---|---|
-| S/N10 | NSGA-III | +0,0011 | 12/3 | 0,0015 |
-| S/N20 | NSGA-III | +0,0026 | 15/0 | 0,0004 |
-| S/N30 | NSGA-III | +0,0047 | 15/0 | 0,0004 |
+| S/N10 | NSGA-III | +0,0011 | 12/3 | 0,0035 |
+| S/N20 | PFG-MOEA | +0,0020 | 15/0 | 0,0004 |
+| S/N30 | PFG-MOEA | +0,0023 | 15/0 | 0,0004 |
 | L/N100 | PFG-MOEA | +0,0117 | 15/0 | 0,0004 |
 | L/N200 | PFG-MOEA | +0,0076 | 15/0 | 0,0004 |
 
-Toàn bộ 30 so sánh (5 cỡ × 6 MOEA) có ý nghĩa sau Holm. PPOPS thắng 15/15 instance ở mọi so sánh, trừ NSGA-III ở S/N10 (12/3).
+Toàn bộ 30 so sánh (5 cỡ × 6 MOEA) có ý nghĩa sau Holm. PPOPS thắng 15/15 instance ở mọi so sánh, trừ PFG-MOEA, NSGA-II và NSGA-III ở S/N10 (đều 12/3; ba thuật toán này gần như ngang nhau ở cỡ đó).
 
 **Theo phân bố** (HV trung bình; chỉ PPOPS và đối thủ mạnh nhất):
 
 | Cỡ | PPOPS C / R / RC | Đối thủ mạnh nhất C / R / RC |
 |---|---|---|
 | S/N10 | 0,9084 / 0,9009 / 0,9002 | NSGA-III 0,9070 / 0,8998 / 0,8993 |
-| S/N20 | 0,8614 / 0,8320 / 0,8292 | NSGA-III 0,8577 / 0,8295 / 0,8275 |
-| S/N30 | 0,8239 / 0,7679 / 0,7848 | NSGA-III 0,8196 / 0,7623 / 0,7805 |
+| S/N20 | 0,8614 / 0,8320 / 0,8292 | PFG-MOEA 0,8583 / 0,8299 / 0,8283 |
+| S/N30 | 0,8239 / 0,7679 / 0,7848 | PFG-MOEA 0,8219 / 0,7651 / 0,7828 |
 | L/N100 | 0,6667 / 0,2183 / 0,3639 | PFG-MOEA 0,6444 / 0,2170 / 0,3524 |
 | L/N200 | 0,9287 / 0,8929 / 0,9028 | PFG-MOEA 0,9270 / 0,8831 / 0,8913 |
 
@@ -395,8 +395,8 @@ Cùng khung O1–O5, thay trọng số R2 bằng mạng khởi tạo ngẫu nhi�
 
 **Cách đọc.**
 - Đóng góp của mạng dương ở mọi cỡ, mọi phân bố và cả 5 seed.
-- Ở L/N100, ưu thế trước PFG-MOEA (+0,0117) gần như hoàn toàn đến từ mạng đã học: mạng ngẫu nhiên (0,4054) chỉ ngang PFG-MOEA (0,4046).
-- Ở L/N200 và S/N20–N30, khoảng một nửa ưu thế trước đối thủ mạnh nhất đến từ mạng; phần còn lại đến từ khung O1–O5, archive và cách chọn cha PFG.
+- Ở S/N30 và L/N100, mạng ngẫu nhiên chỉ ngang PFG-MOEA (0,7899 và 0,7899; 0,4054 và 0,4046), nên ưu thế trước PFG-MOEA gần như hoàn toàn đến từ mạng đã học.
+- Ở S/N10 và S/N20, khoảng 70% ưu thế trước đối thủ mạnh nhất đến từ mạng; ở L/N200 là khoảng một nửa. Phần còn lại đến từ khung O1–O5, archive và cách chọn cha PFG.
 
 ### 6.5 Thời gian chạy
 
@@ -404,9 +404,9 @@ Thời gian trung bình mỗi instance (giây, 5 seed):
 
 | Cỡ | PPOPS | PFG-MOEA | NSGA-III | NSGA-II | MODE | MOEA/D | MOPSO |
 |---|---|---|---|---|---|---|---|
-| S/N10 | 47 | 13 | 6 | 10 | 3 | 3 | 6 |
-| S/N20 | 67 | 27 | 10 | 16 | 5 | 4 | 10 |
-| S/N30 | 85 | 36 | 15 | 21 | 7 | 6 | 16 |
+| S/N10 | 47 | 22 | 6 | 17 | 3 | 3 | 6 |
+| S/N20 | 67 | 48 | 10 | 25 | 5 | 4 | 10 |
+| S/N30 | 85 | 83 | 15 | 47 | 7 | 6 | 16 |
 | L/N100 | 118 | 54 | 33 | 35 | 16 | 15 | 25 |
 | L/N200 | 711 | 692 | 431 | 433 | 208 | 202 | 297 |
 
@@ -423,5 +423,5 @@ PPOPS **chậm hơn** các MOEA ở cùng số thế hệ. Các lần chạy kh�
 
 - **File kết quả.** PPOPS: `rl/outputs/compare/R2_o15` (seed 42) và `R2_o15_s43..46`; mạng ngẫu nhiên: `rand_v2_o15*`. MOEA: `moo/result_seeds` (cỡ S) và `rl/outputs/seeds5` (cỡ L). Trường `ckpt` ghi `R2_v2_repair/best_rep.pt`, là tên thư mục trước khi đổi thành `checkpoints/`.
 - **Chọn mạng.** R2 `best_rep.pt` được chọn bằng 6 instance thuộc bộ test (S042_N30 và L042_N100, seed 42–44), nên kết quả ở S/N30 và L/N100 có thể hơi lạc quan.
-- **Phiên bản code.** `moo/result` do code moo cũ hơn tạo ra, chỉ dùng cho bảng L/N300; các bảng trên không dùng.
+- **Phiên bản code.** `moo/result` do code moo cũ hơn tạo ra, chỉ dùng cho bảng L/N300. NSGA-II và PFG-MOEA ở cỡ S đã được chạy lại ngày 26/12 (số trước đó lấy từ log của code cũ và thấp hơn), nên mọi MOEA trong các bảng trên chạy bằng cùng phiên bản code.
 - **Chưa làm** (xem [thuc_nghiem.md](thuc_nghiem.md)): so sánh cùng thời gian (E3), mặt Pareto chính xác cho đủ S/N20 (E4), mở rộng quy mô (E5), độ nhạy theo số UAV và pin (E6), bỏ từng toán tử (E2b) và các biến thể huấn luyện (E7).

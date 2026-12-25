@@ -1,1 +1,2748 @@
-{"time": 6.86, "stop_reason": null, "evaluations": 26837, "hypervolume": 0.8953077755819615, "hv_reference": {"f1": 0.0, "f2_wh": 378.6828, "f1_norm": 470.0}, "pareto_size": 30, "num_generations": 101, "verify_errors": [], "history": {}, "params": {"algo": "pfgmoea", "seed": 44, "source": "log", "pop_size": 100, "max_gen": 100}, "pareto_front": [{"f1_total_value": 0, "f2_total_energy_wh": 0.0, "objectives_normalized": [1.0, 0.0]}, {"f1_total_value": 72, "f2_total_energy_wh": 10.038, "objectives_normalized": [0.8468085106382979, 0.026507673440673833]}, {"f1_total_value": 78, "f2_total_energy_wh": 10.276, "objectives_normalized": [0.8340425531914893, 0.027136167790034298]}, {"f1_total_value": 96, "f2_total_energy_wh": 12.717, "objectives_normalized": [0.7957446808510639, 0.033582195969819595]}, {"f1_total_value": 128, "f2_total_energy_wh": 14.802, "objectives_normalized": [0.7276595744680852, 0.03908812335812453]}, {"f1_total_value": 134, "f2_total_energy_wh": 17.765, "objectives_normalized": [0.7148936170212765, 0.04691261393440632]}, {"f1_total_value": 144, "f2_total_energy_wh": 18.827, "objectives_normalized": [0.6936170212765957, 0.04971707191348538]}, {"f1_total_value": 161, "f2_total_energy_wh": 25.8, "objectives_normalized": [0.6574468085106383, 0.06813090005672294]}, {"f1_total_value": 189, "f2_total_energy_wh": 27.736, "objectives_normalized": [0.597872340425532, 0.0732433582935375]}, {"f1_total_value": 200, "f2_total_energy_wh": 32.287, "objectives_normalized": [0.574468085106383, 0.08526133217563618]}, {"f1_total_value": 206, "f2_total_energy_wh": 35.25, "objectives_normalized": [0.5617021276595744, 0.09308582275191797]}, {"f1_total_value": 233, "f2_total_energy_wh": 35.838, "objectives_normalized": [0.5042553191489362, 0.09463857349739677]}, {"f1_total_value": 239, "f2_total_energy_wh": 36.076, "objectives_normalized": [0.49148936170212765, 0.09526706784675724]}, {"f1_total_value": 257, "f2_total_energy_wh": 38.517, "objectives_normalized": [0.45319148936170217, 0.10171309602654255]}, {"f1_total_value": 289, "f2_total_energy_wh": 40.602, "objectives_normalized": [0.38510638297872335, 0.10721902341484746]}, {"f1_total_value": 295, "f2_total_energy_wh": 43.565, "objectives_normalized": [0.37234042553191493, 0.11504351399112925]}, {"f1_total_value": 305, "f2_total_energy_wh": 44.627, "objectives_normalized": [0.35106382978723405, 0.11784797197020833]}, {"f1_total_value": 320, "f2_total_energy_wh": 50.816, "objectives_normalized": [0.3191489361702128, 0.1341914657861408]}, {"f1_total_value": 350, "f2_total_energy_wh": 53.536, "objectives_normalized": [0.25531914893617025, 0.14137425835026043]}, {"f1_total_value": 361, "f2_total_energy_wh": 58.087, "objectives_normalized": [0.23191489361702122, 0.15339223223235912]}, {"f1_total_value": 367, "f2_total_energy_wh": 61.05, "objectives_normalized": [0.2191489361702128, 0.1612167228086409]}, {"f1_total_value": 381, "f2_total_energy_wh": 63.75, "objectives_normalized": [0.18936170212765957, 0.16834670072155378]}, {"f1_total_value": 406, "f2_total_energy_wh": 66.996, "objectives_normalized": [0.13617021276595742, 0.17691851861241123]}, {"f1_total_value": 412, "f2_total_energy_wh": 69.959, "objectives_normalized": [0.12340425531914889, 0.18474300918869302]}, {"f1_total_value": 437, "f2_total_energy_wh": 77.21, "objectives_normalized": [0.07021276595744685, 0.20389096098370457]}, {"f1_total_value": 443, "f2_total_energy_wh": 80.172, "objectives_normalized": [0.057446808510638325, 0.21171281082742602]}, {"f1_total_value": 446, "f2_total_energy_wh": 83.519, "objectives_normalized": [0.051063829787234005, 0.22055134270687765]}, {"f1_total_value": 461, "f2_total_energy_wh": 88.581, "objectives_normalized": [0.019148936170212738, 0.2339187309273091]}, {"f1_total_value": 467, "f2_total_energy_wh": 91.544, "objectives_normalized": [0.006382978723404209, 0.24174322150359087]}, {"f1_total_value": 470, "f2_total_energy_wh": 94.89, "objectives_normalized": [0.0, 0.25057911265048216]}]}
+{
+  "time": 12.279813289642334,
+  "stop_reason": null,
+  "evaluations": 29518,
+  "history": {
+    "0": {
+      "hypervolume": 0.8778352995983746,
+      "front_size": 19,
+      "evaluations": 100,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.061335086822509766,
+      "improved": true
+    },
+    "1": {
+      "hypervolume": 0.8930165953262696,
+      "front_size": 19,
+      "evaluations": 410,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.1828632354736328,
+      "improved": true
+    },
+    "2": {
+      "hypervolume": 0.8942952887526541,
+      "front_size": 23,
+      "evaluations": 700,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.29498815536499023,
+      "improved": true
+    },
+    "3": {
+      "hypervolume": 0.8956985378908175,
+      "front_size": 25,
+      "evaluations": 930,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.373734712600708,
+      "improved": true
+    },
+    "4": {
+      "hypervolume": 0.8959214033173339,
+      "front_size": 28,
+      "evaluations": 1164,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.46938395500183105,
+      "improved": true
+    },
+    "5": {
+      "hypervolume": 0.8961881466057244,
+      "front_size": 27,
+      "evaluations": 1416,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.5550715923309326,
+      "improved": true
+    },
+    "6": {
+      "hypervolume": 0.8964688090716227,
+      "front_size": 28,
+      "evaluations": 1676,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.6419906616210938,
+      "improved": true
+    },
+    "7": {
+      "hypervolume": 0.8974548702411773,
+      "front_size": 29,
+      "evaluations": 1936,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.7353672981262207,
+      "improved": true
+    },
+    "8": {
+      "hypervolume": 0.8974548702411773,
+      "front_size": 29,
+      "evaluations": 2172,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.8132650852203369,
+      "improved": false
+    },
+    "9": {
+      "hypervolume": 0.8975759584232842,
+      "front_size": 32,
+      "evaluations": 2422,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.9070818424224854,
+      "improved": true
+    },
+    "10": {
+      "hypervolume": 0.897691979897968,
+      "front_size": 33,
+      "evaluations": 2666,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 0.9965417385101318,
+      "improved": true
+    },
+    "11": {
+      "hypervolume": 0.8977503189102475,
+      "front_size": 33,
+      "evaluations": 2948,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.0956225395202637,
+      "improved": true
+    },
+    "12": {
+      "hypervolume": 0.8981910400052993,
+      "front_size": 34,
+      "evaluations": 3232,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.2029757499694824,
+      "improved": true
+    },
+    "13": {
+      "hypervolume": 0.8983385111109832,
+      "front_size": 33,
+      "evaluations": 3518,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.2996816635131836,
+      "improved": true
+    },
+    "14": {
+      "hypervolume": 0.8990206835018811,
+      "front_size": 33,
+      "evaluations": 3806,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.3829257488250732,
+      "improved": true
+    },
+    "15": {
+      "hypervolume": 0.8991098200840555,
+      "front_size": 35,
+      "evaluations": 4072,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.4710967540740967,
+      "improved": true
+    },
+    "16": {
+      "hypervolume": 0.8991098200840555,
+      "front_size": 35,
+      "evaluations": 4356,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.5854275226593018,
+      "improved": false
+    },
+    "17": {
+      "hypervolume": 0.8991098200840555,
+      "front_size": 35,
+      "evaluations": 4640,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.6999852657318115,
+      "improved": false
+    },
+    "18": {
+      "hypervolume": 0.8991098200840555,
+      "front_size": 35,
+      "evaluations": 4930,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.810636043548584,
+      "improved": false
+    },
+    "19": {
+      "hypervolume": 0.8991185848566241,
+      "front_size": 35,
+      "evaluations": 5216,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 1.9350707530975342,
+      "improved": true
+    },
+    "20": {
+      "hypervolume": 0.8991782821968752,
+      "front_size": 37,
+      "evaluations": 5490,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.0672736167907715,
+      "improved": true
+    },
+    "21": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 5784,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.18393874168396,
+      "improved": true
+    },
+    "22": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 6082,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.3171627521514893,
+      "improved": false
+    },
+    "23": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 6376,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.444739580154419,
+      "improved": false
+    },
+    "24": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 6670,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.5569262504577637,
+      "improved": false
+    },
+    "25": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 6968,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.67751145362854,
+      "improved": false
+    },
+    "26": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 7276,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.7916135787963867,
+      "improved": false
+    },
+    "27": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 7572,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.9037187099456787,
+      "improved": false
+    },
+    "28": {
+      "hypervolume": 0.8991837716569004,
+      "front_size": 37,
+      "evaluations": 7862,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 2.988765239715576,
+      "improved": false
+    },
+    "29": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 8154,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.0935146808624268,
+      "improved": true
+    },
+    "30": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 8456,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.2160720825195312,
+      "improved": false
+    },
+    "31": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 8759,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.3245925903320312,
+      "improved": false
+    },
+    "32": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 9062,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.4253714084625244,
+      "improved": false
+    },
+    "33": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 9354,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.5376272201538086,
+      "improved": false
+    },
+    "34": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 9640,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.648427724838257,
+      "improved": false
+    },
+    "35": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 9944,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.78782057762146,
+      "improved": false
+    },
+    "36": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 10250,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 3.917410373687744,
+      "improved": false
+    },
+    "37": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 10556,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.0334084033966064,
+      "improved": false
+    },
+    "38": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 10864,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.166858673095703,
+      "improved": false
+    },
+    "39": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 11166,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.291627883911133,
+      "improved": false
+    },
+    "40": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 11454,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.396920919418335,
+      "improved": false
+    },
+    "41": {
+      "hypervolume": 0.8995008496476818,
+      "front_size": 38,
+      "evaluations": 11740,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.495105028152466,
+      "improved": false
+    },
+    "42": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 12040,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.590008974075317,
+      "improved": true
+    },
+    "43": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 12338,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.682520627975464,
+      "improved": false
+    },
+    "44": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 12644,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.79426121711731,
+      "improved": false
+    },
+    "45": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 12946,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 4.917130947113037,
+      "improved": false
+    },
+    "46": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 13246,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.038238286972046,
+      "improved": false
+    },
+    "47": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 13558,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.158792018890381,
+      "improved": false
+    },
+    "48": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 13858,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.265657186508179,
+      "improved": false
+    },
+    "49": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 14146,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.372107028961182,
+      "improved": false
+    },
+    "50": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 14440,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.474571704864502,
+      "improved": false
+    },
+    "51": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 14728,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.591119289398193,
+      "improved": false
+    },
+    "52": {
+      "hypervolume": 0.8995255029752907,
+      "front_size": 37,
+      "evaluations": 15022,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.6978678703308105,
+      "improved": false
+    },
+    "53": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 15312,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.8111231327056885,
+      "improved": true
+    },
+    "54": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 15607,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 5.917678594589233,
+      "improved": false
+    },
+    "55": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 15915,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.021121501922607,
+      "improved": false
+    },
+    "56": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 16219,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.131709814071655,
+      "improved": false
+    },
+    "57": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 16519,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.228647708892822,
+      "improved": false
+    },
+    "58": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 16815,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.315942764282227,
+      "improved": false
+    },
+    "59": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 17120,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.408786773681641,
+      "improved": false
+    },
+    "60": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 17420,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.5036845207214355,
+      "improved": false
+    },
+    "61": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 17728,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.612664222717285,
+      "improved": false
+    },
+    "62": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 18034,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.730161428451538,
+      "improved": false
+    },
+    "63": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 18340,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.84264874458313,
+      "improved": false
+    },
+    "64": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 18636,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 6.950270175933838,
+      "improved": false
+    },
+    "65": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 18943,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.059069871902466,
+      "improved": false
+    },
+    "66": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 19243,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.165849685668945,
+      "improved": false
+    },
+    "67": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 19539,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.2923595905303955,
+      "improved": false
+    },
+    "68": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 19825,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.399956941604614,
+      "improved": false
+    },
+    "69": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 20148,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.51582407951355,
+      "improved": false
+    },
+    "70": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 20462,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.635194778442383,
+      "improved": false
+    },
+    "71": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 20769,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.73582649230957,
+      "improved": false
+    },
+    "72": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 21073,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.829554080963135,
+      "improved": false
+    },
+    "73": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 21373,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 7.9234983921051025,
+      "improved": false
+    },
+    "74": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 21677,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.014034271240234,
+      "improved": false
+    },
+    "75": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 21985,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.148690700531006,
+      "improved": false
+    },
+    "76": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 22291,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.273236989974976,
+      "improved": false
+    },
+    "77": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 22601,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.393897533416748,
+      "improved": false
+    },
+    "78": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 22893,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.516576766967773,
+      "improved": false
+    },
+    "79": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 23179,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.613357782363892,
+      "improved": false
+    },
+    "80": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 23483,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.730306148529053,
+      "improved": false
+    },
+    "81": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 23772,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.843521356582642,
+      "improved": false
+    },
+    "82": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 24074,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 8.963635206222534,
+      "improved": false
+    },
+    "83": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 24382,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.09317421913147,
+      "improved": false
+    },
+    "84": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 24694,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.196803092956543,
+      "improved": false
+    },
+    "85": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 24992,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.305538654327393,
+      "improved": false
+    },
+    "86": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 25294,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.41103458404541,
+      "improved": false
+    },
+    "87": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 25604,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.515150547027588,
+      "improved": false
+    },
+    "88": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 25904,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.629773616790771,
+      "improved": false
+    },
+    "89": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 26205,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.747675657272339,
+      "improved": false
+    },
+    "90": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 26497,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.85056734085083,
+      "improved": false
+    },
+    "91": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 26801,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 9.964335918426514,
+      "improved": false
+    },
+    "92": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 27103,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.079220533370972,
+      "improved": false
+    },
+    "93": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 27405,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.19860291481018,
+      "improved": false
+    },
+    "94": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 27699,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.311807632446289,
+      "improved": false
+    },
+    "95": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 27999,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.42651629447937,
+      "improved": false
+    },
+    "96": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 28302,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.537582874298096,
+      "improved": false
+    },
+    "97": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 28614,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.695796012878418,
+      "improved": false
+    },
+    "98": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 28916,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.808030605316162,
+      "improved": false
+    },
+    "99": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 29214,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 10.917154788970947,
+      "improved": false
+    },
+    "100": {
+      "hypervolume": 0.8998842569321948,
+      "front_size": 38,
+      "evaluations": 29518,
+      "f1_max": 470.0,
+      "f2_min": 0.0,
+      "time": 11.031639814376831,
+      "improved": false
+    }
+  },
+  "hypervolume": 0.8998842569321948,
+  "hv_reference": {
+    "f1": 0.0,
+    "f2_wh": 378.6828,
+    "f1_norm": 470.0
+  },
+  "pareto_size": 38,
+  "ideal_point": {
+    "f1": 470,
+    "f2_wh": 0
+  },
+  "nadir_point": {
+    "f1": 0,
+    "f2_wh": 86.85339241827316
+  },
+  "improved_generations": 21,
+  "num_generations": 100,
+  "verify_errors": [],
+  "params": {
+    "pop_size": 100,
+    "max_gen": 100,
+    "GK": 10,
+    "sigma": 0.01,
+    "crossover_rate": 0.9,
+    "mutation_rate": 0.3,
+    "seed": 44,
+    "processes": 1,
+    "s_max": 0,
+    "time_limit": null,
+    "early_stop": null,
+    "ls_rate": 0.0
+  },
+  "pareto_front": [
+    {
+      "f1_total_value": 0,
+      "f2_total_energy_wh": 0,
+      "objectives_normalized": [
+        1.0,
+        0.0
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.7024156149509793,
+        2.3981206077709247,
+        -2.5448660835477828,
+        -0.27334107202362423,
+        -1.5733003276751112,
+        -0.3869016842039571,
+        -0.5252843298037729,
+        -3.0930052864161413,
+        -0.8895533762235754,
+        -2.8236281818421296,
+        -0.5577466235671842,
+        -0.4591979316553133,
+        -1.0311274482841912,
+        -1.0004253244130703,
+        -0.48974170535560635
+      ],
+      "solution": {
+        "f1_total_value": 0,
+        "f2_total_energy_wh": 0,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 0,
+          "unserved_info_nodes": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 0,
+          "total_drones_used": 0
+        }
+      }
+    },
+    {
+      "f1_total_value": 72,
+      "f2_total_energy_wh": 10.037657073512904,
+      "objectives_normalized": [
+        0.8468085106382979,
+        0.026506767863533554
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        1.8849555921538759,
+        0.6283185307179586,
+        -0.6283185307179586,
+        -1.3703607898974075,
+        -1.9075824540858453,
+        -1.2382688587249062,
+        -1.8858483499456402,
+        -2.8873133754321785,
+        3.141592653589793,
+        -2.4356601538228126,
+        -2.1065615989803272,
+        -1.30463517350352,
+        -3.052242945127464,
+        -1.1734549186090404
+      ],
+      "solution": {
+        "f1_total_value": 72,
+        "f2_total_energy_wh": 10.037657073512904,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 1,
+          "unserved_info_nodes": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 78,
+      "f2_total_energy_wh": 10.275843604457592,
+      "objectives_normalized": [
+        0.8340425531914893,
+        0.02713575479123317
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.807091446783093,
+        -1.1589044597976499,
+        2.88446785275082,
+        1.8597372408898094,
+        -2.071572934986415,
+        -1.04476723262956,
+        -0.46813953920117735,
+        -1.9373924827119602,
+        -1.6870827469723,
+        2.808417750072446,
+        2.788465492143835,
+        -1.2159914868961759,
+        -1.641110181085874,
+        -2.3137234124861967,
+        3.0268419104678257
+      ],
+      "solution": {
+        "f1_total_value": 78,
+        "f2_total_energy_wh": 10.275843604457592,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 2,
+          "unserved_info_nodes": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 96,
+      "f2_total_energy_wh": 12.716626204834654,
+      "objectives_normalized": [
+        0.7957446808510639,
+        0.03358120887675557
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.7801345782246454,
+        -3.061723600644948,
+        -1.32858729816882,
+        -2.816685024410024,
+        -0.2525594500025968,
+        -0.7694672050163769,
+        0.6065223066374386,
+        -2.5165021631218187,
+        -1.2968549509440714,
+        1.192763849713557,
+        -2.6166387039178742,
+        -2.626859238881768,
+        -0.7931671141936256,
+        -2.370961116619733,
+        -1.8643761193222506
+      ],
+      "solution": {
+        "f1_total_value": 96,
+        "f2_total_energy_wh": 12.716626204834654,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 2,
+          "unserved_info_nodes": [
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 128,
+      "f2_total_energy_wh": 14.802086703687715,
+      "objectives_normalized": [
+        0.7276595744680852,
+        0.03908835231937578
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        1.8849555921538759,
+        0.6283185307179586,
+        -0.6283185307179586,
+        -2.211417890165291,
+        -1.3451745031199813,
+        -0.4546173306276784,
+        -0.7060194071537108,
+        -1.522533222924797,
+        3.141592653589793,
+        -0.7941868102973829,
+        0.14749419680403797,
+        -1.6261147142351275,
+        -1.667300154404657,
+        0.7297527538821544
+      ],
+      "solution": {
+        "f1_total_value": 128,
+        "f2_total_energy_wh": 14.802086703687715,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 2,
+          "unserved_info_nodes": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            12,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 134,
+      "f2_total_energy_wh": 17.76470337030719,
+      "objectives_normalized": [
+        0.7148936170212765,
+        0.046911830614718146
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        0.3796120285446024,
+        2.018099689120956,
+        -0.6283185307179586,
+        -0.2540293337474724,
+        -0.7694672050163769,
+        -1.5986342600980685,
+        -2.526659628873804,
+        -2.169134571819122,
+        1.1931288370465625,
+        0.011625090339738131,
+        3.0677201914947387,
+        -0.8165346937679056,
+        -2.370961116619733,
+        1.5697048269008143
+      ],
+      "solution": {
+        "f1_total_value": 134,
+        "f2_total_energy_wh": 17.76470337030719,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 3,
+          "unserved_info_nodes": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 144,
+      "f2_total_energy_wh": 18.826691979166966,
+      "objectives_normalized": [
+        0.6936170212765957,
+        0.04971625851284232
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -0.41414039441418504,
+        -1.6717491293301394,
+        2.158767566876419,
+        -0.7608536799652978,
+        0.05,
+        -2.8811097495033344,
+        -2.6700905318011974,
+        -2.5289479358844575,
+        -1.2293430792854059,
+        1.5145909303679066,
+        -0.21648284379426402,
+        -1.0104184254951571,
+        -1.8798394612010507,
+        -0.282324613412359,
+        -0.5164248617933387
+      ],
+      "solution": {
+        "f1_total_value": 144,
+        "f2_total_energy_wh": 18.826691979166966,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 2,
+          "unserved_info_nodes": [
+            7,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 161,
+      "f2_total_energy_wh": 25.800179786844815,
+      "objectives_normalized": [
+        0.6574468085106383,
+        0.06813137482569796
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -0.41414039441418504,
+        -1.6717491293301394,
+        2.158767566876419,
+        -0.6283185307179586,
+        -2.8811097495033344,
+        0.05,
+        -0.4546173306276784,
+        -1.86844227205379,
+        -1.6548463172544492,
+        -0.21648284379426402,
+        -2.370961116619733,
+        -1.0104184254951571,
+        -1.8798394612010507,
+        1.192763849713557,
+        0.7297527538821544
+      ],
+      "solution": {
+        "f1_total_value": 161,
+        "f2_total_energy_wh": 25.800179786844815,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 2,
+          "unserved_info_nodes": [
+            6,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 168,
+      "f2_total_energy_wh": 27.49976907042506,
+      "objectives_normalized": [
+        0.6425531914893616,
+        0.07261953558605001
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        0.48990801545660334,
+        2.039116067066093,
+        -0.6283185307179586,
+        0.05,
+        -0.7694672050163769,
+        0.644799302018283,
+        -2.526659628873804,
+        -1.2276483262835223,
+        1.2027746086729107,
+        -0.1915968093772169,
+        -0.9675036393033736,
+        -2.238522823892483,
+        -0.2979660677679359,
+        -1.1734549186090404
+      ],
+      "solution": {
+        "f1_total_value": 168,
+        "f2_total_energy_wh": 27.49976907042506,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 3,
+          "unserved_info_nodes": [
+            7,
+            9,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 189,
+      "f2_total_energy_wh": 27.73612659522787,
+      "objectives_normalized": [
+        0.597872340425532,
+        0.07324369259767771
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.568942115422614,
+        -0.05487985229849901,
+        0.6034218001034861,
+        -0.7128040037150445,
+        2.366352342947888,
+        -0.7694672050163769,
+        -0.02790905518700104,
+        -2.598956941023224,
+        1.0017116104652732,
+        1.5054113838877534,
+        -2.901600931603583,
+        -0.4453966853073043,
+        -1.759040078638173,
+        -2.370961116619733,
+        0.9585491907474015
+      ],
+      "solution": {
+        "f1_total_value": 189,
+        "f2_total_energy_wh": 27.73612659522787,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 3,
+          "unserved_info_nodes": [
+            7,
+            8,
+            9,
+            12,
+            13,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 200,
+      "f2_total_energy_wh": 28.87355859052077,
+      "objectives_normalized": [
+        0.574468085106383,
+        0.076247346302818
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        0.48990801545660334,
+        2.039116067066093,
+        -0.6283185307179586,
+        0.05,
+        -2.9359687451242173,
+        -2.747556399901777,
+        -2.5165021631218187,
+        -1.2293430792854059,
+        1.1929254605421455,
+        -0.3598076235390728,
+        3.089999538120257,
+        -2.238522823892483,
+        -0.2979660677679359,
+        -1.1734549186090404
+      ],
+      "solution": {
+        "f1_total_value": 200,
+        "f2_total_energy_wh": 28.87355859052077,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 3,
+          "unserved_info_nodes": [
+            7,
+            8,
+            9,
+            10,
+            12,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 206,
+      "f2_total_energy_wh": 34.249563781536345,
+      "objectives_normalized": [
+        0.5617021276595744,
+        0.09044393825527948
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8725645469319456,
+        1.8849555921538759,
+        2.039116067066093,
+        2.6135734153375125,
+        0.05,
+        -0.7694672050163769,
+        -1.5970665870546608,
+        -2.526727631123866,
+        -2.169134571819122,
+        1.1929805928930384,
+        1.6565273677975787,
+        3.0235416543935028,
+        -2.238522823892483,
+        -0.2979660677679359,
+        -1.2657944947217026
+      ],
+      "solution": {
+        "f1_total_value": 206,
+        "f2_total_energy_wh": 34.249563781536345,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            7,
+            8,
+            9,
+            10,
+            14,
+            15
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 224,
+      "f2_total_energy_wh": 35.381328350235016,
+      "objectives_normalized": [
+        0.5234042553191489,
+        0.09343262580247906
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        0.48990801545660334,
+        2.039116067066093,
+        -0.6283185307179586,
+        0.05,
+        -0.7694672050163769,
+        0.644799302018283,
+        -2.8541114275843076,
+        -2.169134571819122,
+        1.2027746086729107,
+        -0.38353824023617156,
+        3.0677201914947387,
+        -2.238522823892483,
+        -0.2979660677679359,
+        -1.1734549186090404
+      ],
+      "solution": {
+        "f1_total_value": 224,
+        "f2_total_energy_wh": 35.381328350235016,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            7,
+            9,
+            10,
+            12,
+            14,
+            15
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 233,
+      "f2_total_energy_wh": 35.83783686035771,
+      "objectives_normalized": [
+        0.5042553191489362,
+        0.0946381426892315
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        1.8849555921538759,
+        0.6283185307179586,
+        -0.6283185307179586,
+        -2.5808167061341307,
+        1.5957963267948965,
+        -1.5839001250606664,
+        -1.0091404615073727,
+        -2.2041019062153717,
+        3.141592653589793,
+        -1.7177274871595813,
+        -2.7495840131134455,
+        -1.6008021498521674,
+        0.05,
+        0.8728867440551262
+      ],
+      "solution": {
+        "f1_total_value": 233,
+        "f2_total_energy_wh": 35.83783686035771,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 3,
+          "unserved_info_nodes": [
+            6,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 239,
+      "f2_total_energy_wh": 36.0760233913024,
+      "objectives_normalized": [
+        0.49148936170212765,
+        0.09526712961693111
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -2.1820141969216307,
+        0.4592860588523347,
+        0.6057891115326598,
+        -0.6044076887640694,
+        -2.584629853314068,
+        2.1852844172717356,
+        -1.3442598976506797,
+        -1.011732024052369,
+        -2.169134571819122,
+        2.939723004178904,
+        0.3187209231948998,
+        -2.3399781719769304,
+        -1.6008021498521674,
+        1.1860419586983721,
+        1.6484843663504387
+      ],
+      "solution": {
+        "f1_total_value": 239,
+        "f2_total_energy_wh": 36.0760233913024,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            6,
+            8,
+            9,
+            10,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 257,
+      "f2_total_energy_wh": 38.51680599167946,
+      "objectives_normalized": [
+        0.45319148936170217,
+        0.10171258370245351
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        1.8989594422997145,
+        0.6283185307179586,
+        -0.6283185307179586,
+        -1.5675047024222533,
+        2.177325739932239,
+        2.5516716418802914,
+        -2.5200271957295812,
+        -2.169134571819122,
+        0.30268917538088813,
+        -2.845175332579538,
+        -0.4453966853073043,
+        -1.6008021498521674,
+        2.1110617690598623,
+        0.8514709003790399
+      ],
+      "solution": {
+        "f1_total_value": 257,
+        "f2_total_energy_wh": 38.51680599167946,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            6,
+            9,
+            10,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 264,
+      "f2_total_energy_wh": 39.2898467024349,
+      "objectives_normalized": [
+        0.4382978723404255,
+        0.1037539774778123
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.0199893293709508,
+        1.715541742625427,
+        -1.9234712141635464,
+        -0.27827579034186645,
+        0.9175938302123526,
+        -1.3579994706594434,
+        2.302765400869113,
+        -0.9795224512470985,
+        1.4247679736390984,
+        -0.1915968093772169,
+        -0.4453966853073043,
+        -2.6403035309693044,
+        1.6109743816830304,
+        -1.0547057517440777
+      ],
+      "solution": {
+        "f1_total_value": 264,
+        "f2_total_energy_wh": 39.2898467024349,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            6,
+            8,
+            10,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 289,
+      "f2_total_energy_wh": 40.14561674182278,
+      "objectives_normalized": [
+        0.38510638297872335,
+        0.10601383728498569
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -3.0606434685588813,
+        -1.0863383802318705,
+        0.04993163244590293,
+        -2.013014305307643,
+        -0.951934803237737,
+        2.6263272113248277,
+        -2.263334898948219,
+        -2.755027972827771,
+        -0.7755324512905409,
+        1.4789755434142289,
+        -1.9896443766896585,
+        1.3806291339037617,
+        -0.32428425064788113,
+        2.6054384232315817,
+        -0.7318610364830405
+      ],
+      "solution": {
+        "f1_total_value": 289,
+        "f2_total_energy_wh": 40.14561674182278,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            6,
+            8,
+            9,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 295,
+      "f2_total_energy_wh": 43.564883157151996,
+      "objectives_normalized": [
+        0.37234042553191493,
+        0.11504320544041609
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        1.8849555921538759,
+        0.6283185307179586,
+        -0.061884038664896224,
+        -3.0009642120410263,
+        2.177325739932239,
+        -1.3592530876382576,
+        -1.3034074356220178,
+        -0.4963111270540252,
+        2.939723004178904,
+        0.3187209231948998,
+        0.05,
+        -2.0653165395807243,
+        1.2866370614359173,
+        2.057792266496854
+      ],
+      "solution": {
+        "f1_total_value": 295,
+        "f2_total_energy_wh": 43.564883157151996,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            6,
+            8,
+            9,
+            10,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 305,
+      "f2_total_energy_wh": 44.62687176601178,
+      "objectives_normalized": [
+        0.35106382978723405,
+        0.11784763333854029
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.807091446783093,
+        1.8764746638345335,
+        0.6180863956312537,
+        1.8597372408898094,
+        2.8642672805988925,
+        1.3593327291833468,
+        -2.6700905318011974,
+        -2.5289479358844575,
+        -0.26286506705233315,
+        1.5282209470221497,
+        -1.5628574587010782,
+        -2.482550676859651,
+        -1.8798394612010507,
+        1.7493945431084488,
+        3.0268419104678257
+      ],
+      "solution": {
+        "f1_total_value": 305,
+        "f2_total_energy_wh": 44.62687176601178,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 4,
+          "unserved_info_nodes": [
+            8,
+            9,
+            10,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 313,
+      "f2_total_energy_wh": 45.7023045686108,
+      "objectives_normalized": [
+        0.33404255319148934,
+        0.12068756375681916
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.0729240501885777,
+        -1.1195779080259711,
+        0.021759080170478062,
+        -2.064735074209484,
+        -0.06015182413063336,
+        0.9078812315538526,
+        0.644799302018283,
+        -1.0453918129787843,
+        -1.2276483262835223,
+        1.2027746086729107,
+        -0.1915968093772169,
+        1.3806291339037617,
+        -2.238522823892483,
+        1.7627364245854682,
+        -0.6664588195776096
+      ],
+      "solution": {
+        "f1_total_value": 313,
+        "f2_total_energy_wh": 45.7023045686108,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            6,
+            9,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 320,
+      "f2_total_energy_wh": 45.81063111032749,
+      "objectives_normalized": [
+        0.3191489361702128,
+        0.12097362518267926
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.0199893293709508,
+        1.715541742625427,
+        -1.9234712141635464,
+        -0.27827579034186645,
+        0.9175938302123526,
+        -2.9562634967067263,
+        2.302765400869113,
+        -0.9795224512470985,
+        1.43094403169297,
+        -0.12462662196614771,
+        0.7713989911793544,
+        -2.6403035309693044,
+        1.7849646475910408,
+        -0.7318610364830405
+      ],
+      "solution": {
+        "f1_total_value": 320,
+        "f2_total_energy_wh": 45.81063111032749,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            6,
+            8,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 336,
+      "f2_total_energy_wh": 50.29188613451649,
+      "objectives_normalized": [
+        0.28510638297872337,
+        0.13280742123623385
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.9227675576062184,
+        -2.4214254126256574,
+        -0.6558230032781228,
+        -0.6790320152902647,
+        1.3881520702189887,
+        2.711060682298992,
+        -1.3088702496183786,
+        0.6310622430378287,
+        -0.8002610642262091,
+        0.5438095555488646,
+        -2.3876919812863644,
+        -2.4324453495138685,
+        -3.123343432513871,
+        2.5804447212117085,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 336,
+        "f2_total_energy_wh": 50.29188613451649,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            8,
+            10,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 344,
+      "f2_total_energy_wh": 51.367318937115506,
+      "objectives_normalized": [
+        0.2680851063829788,
+        0.13564735165451272
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.1142076926607312,
+        0.021759080170478062,
+        -2.064735074209484,
+        -0.27827579034186645,
+        0.9175938302123526,
+        0.644799302018283,
+        2.302765400869113,
+        -1.2276483262835223,
+        1.2027746086729107,
+        -0.1915968093772169,
+        1.34230424705921,
+        -2.238522823892483,
+        1.7627364245854682,
+        -1.0526962357108514
+      ],
+      "solution": {
+        "f1_total_value": 344,
+        "f2_total_energy_wh": 51.367318937115506,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 6,
+          "unserved_info_nodes": [
+            6,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 1,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 350,
+      "f2_total_energy_wh": 53.53630638207268,
+      "objectives_normalized": [
+        0.25531914893617025,
+        0.14137506742337566
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        0.6393756843486826,
+        -0.05487985229849901,
+        0.6283185307179586,
+        -0.7128040037150445,
+        2.329141650558142,
+        2.6263272113248277,
+        -0.044401905466808556,
+        -2.598956941023224,
+        1.5504492808555423,
+        1.5054113838877534,
+        -2.845175332579538,
+        -0.4453966853073043,
+        -2.475291786961154,
+        2.1110617690598623,
+        0.9585491907474015
+      ],
+      "solution": {
+        "f1_total_value": 350,
+        "f2_total_energy_wh": 53.53630638207268,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            8,
+            9,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 361,
+      "f2_total_energy_wh": 56.630477153051935,
+      "objectives_normalized": [
+        0.23191489361702122,
+        0.14954594492554701
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.496583072111714,
+        -1.0199893293709508,
+        1.6547087087804864,
+        -1.9809121516961656,
+        0.5885259424083316,
+        2.6360888797265116,
+        -2.9562634967067263,
+        -2.755027972827771,
+        -0.7263480831600411,
+        0.5235011055335455,
+        -2.812023572380029,
+        0.13281949294984963,
+        -2.6403035309693044,
+        2.1003322401927216,
+        -2.851290683471256
+      ],
+      "solution": {
+        "f1_total_value": 361,
+        "f2_total_energy_wh": 56.630477153051935,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 5,
+          "unserved_info_nodes": [
+            8,
+            9,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 381,
+      "f2_total_energy_wh": 59.20132075057738,
+      "objectives_normalized": [
+        0.18936170212765957,
+        0.1563348553210692
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.6983512210936518,
+        -2.4214254126256574,
+        -0.633301324088519,
+        -0.6790320152902647,
+        1.3786468921639763,
+        2.711060682298992,
+        -1.3074486458211891,
+        2.223676984207666,
+        2.1035759629309894,
+        0.5438095555488646,
+        -0.09666014873534823,
+        -2.4324453495138685,
+        -2.238522823892483,
+        1.6109743816830304,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 381,
+        "f2_total_energy_wh": 59.20132075057738,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 6,
+          "unserved_info_nodes": [
+            8,
+            12,
+            13,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 385,
+      "f2_total_energy_wh": 62.187164979839956,
+      "objectives_normalized": [
+        0.18085106382978722,
+        0.1642196713973805
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.0199893293709508,
+        0.04993163244590293,
+        -2.01368816023118,
+        2.427860655056218,
+        2.6360888797265116,
+        1.4782289865764777,
+        -2.755027972827771,
+        -1.7772574919238036,
+        1.5525604005929823,
+        -2.812023572380029,
+        1.3806291339037617,
+        -2.6403035309693044,
+        2.1003322401927216,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 385,
+        "f2_total_energy_wh": 62.187164979839956,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 6,
+          "unserved_info_nodes": [
+            9,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 392,
+      "f2_total_energy_wh": 62.29549152155665,
+      "objectives_normalized": [
+        0.16595744680851066,
+        0.16450573282324057
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.0199893293709508,
+        0.04993163244590293,
+        -2.013014305307643,
+        2.427860655056218,
+        0.9159438502381685,
+        -2.9562634967067263,
+        2.3042671857341976,
+        -1.7772574919238036,
+        1.4247679736390984,
+        -1.367573967901892,
+        1.3806291339037617,
+        -2.6403035309693044,
+        1.7849646475910408,
+        -0.7318610364830405
+      ],
+      "solution": {
+        "f1_total_value": 392,
+        "f2_total_energy_wh": 62.29549152155665,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 6,
+          "unserved_info_nodes": [
+            8,
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 398,
+      "f2_total_energy_wh": 65.67343742193684,
+      "objectives_normalized": [
+        0.15319148936170213,
+        0.17342598454943514
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -3.1255039262718567,
+        -2.423107408686056,
+        0.07485480574906767,
+        -0.6434319329440068,
+        1.3881520702189887,
+        1.148135932937859,
+        -0.7107140958159627,
+        0.6291186856287101,
+        -2.162366645820724,
+        0.5156721603195,
+        2.759410464542749,
+        0.05,
+        -2.1774002303012034,
+        2.1463413631252886,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 398,
+        "f2_total_energy_wh": 65.67343742193684,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 7,
+          "unserved_info_nodes": [
+            8,
+            10,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 406,
+      "f2_total_energy_wh": 66.90227461099754,
+      "objectives_normalized": [
+        0.13617021276595742,
+        0.1766710149259421
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -3.0606434685588813,
+        -2.4400823935378018,
+        0.07485480574906767,
+        -1.981976368071707,
+        2.1367479900569757,
+        0.3952115750229046,
+        -2.1790068148654584,
+        -2.5165021631218187,
+        0.05130218868372413,
+        3.141592653589793,
+        -2.851762502691604,
+        3.0337084782263872,
+        -3.1327365908216,
+        2.6054384232315817,
+        -0.7318610364830405
+      ],
+      "solution": {
+        "f1_total_value": 406,
+        "f2_total_energy_wh": 66.90227461099754,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 6,
+          "unserved_info_nodes": [
+            8,
+            9,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 416,
+      "f2_total_energy_wh": 67.85217934834466,
+      "objectives_normalized": [
+        0.11489361702127665,
+        0.17917945929507403
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        2.2750975602814902,
+        -1.0199893293709508,
+        0.04993163244590293,
+        -1.9698295295877872,
+        2.427860655056218,
+        0.9159438502381685,
+        1.4944214896014203,
+        2.3042671857341976,
+        -1.7772574919238036,
+        1.4247679736390984,
+        -1.367573967901892,
+        1.3806291339037617,
+        -2.185991928370197,
+        1.7849646475910408,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 416,
+        "f2_total_energy_wh": 67.85217934834466,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 7,
+          "unserved_info_nodes": [
+            10,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 430,
+      "f2_total_energy_wh": 72.09653652722734,
+      "objectives_normalized": [
+        0.08510638297872342,
+        0.19038767149505428
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -1.8849555921538759,
+        0.48990801545660334,
+        2.039116067066093,
+        -0.14937108871671084,
+        1.2866370614359173,
+        2.333352897730686,
+        0.644799302018283,
+        -2.526659628873804,
+        0.29818033134094285,
+        0.5434795118870637,
+        -0.1915968093772169,
+        1.729807210019609,
+        -1.636221266667646,
+        0.86818259699051,
+        -1.1734549186090404
+      ],
+      "solution": {
+        "f1_total_value": 430,
+        "f2_total_energy_wh": 72.09653652722734,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 7,
+          "unserved_info_nodes": [
+            9,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 437,
+      "f2_total_energy_wh": 72.20486306894402,
+      "objectives_normalized": [
+        0.07021276595744685,
+        0.19067373292091436
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -2.9849614553090014,
+        -0.32279055777281784,
+        0.6564910829933834,
+        -1.9698295295877872,
+        0.6267629956179109,
+        1.9339777539089078,
+        -2.929356467655836,
+        0.5591816510530191,
+        0.08619075644624474,
+        0.5353747431902905,
+        -1.1952920348734037,
+        1.9720800689565592,
+        -2.2168841651644224,
+        2.106713589570436,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 437,
+        "f2_total_energy_wh": 72.20486306894402,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 7,
+          "unserved_info_nodes": [
+            8,
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 443,
+      "f2_total_energy_wh": 75.5299056461217,
+      "objectives_normalized": [
+        0.057446808510638325,
+        0.19945428111897795
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -3.1255039262718567,
+        -2.423107408686056,
+        0.07485480574906767,
+        -0.6434319329440068,
+        0.5885259424083316,
+        1.15208485755072,
+        -0.7261969841645107,
+        2.0263965682303957,
+        0.6760121410468933,
+        0.5135920498295625,
+        2.7510107585690253,
+        0.5732562195415577,
+        -2.185991928370197,
+        2.153944649033134,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 443,
+        "f2_total_energy_wh": 75.5299056461217,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 8,
+          "unserved_info_nodes": [
+            8,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 461,
+      "f2_total_energy_wh": 77.76155089573204,
+      "objectives_normalized": [
+        0.019148936170212738,
+        0.20534745939274782
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -2.9849614553090014,
+        -0.32279055777281784,
+        0.08049232005785534,
+        -1.9698295295877872,
+        0.5874233364153976,
+        1.1465959468678344,
+        1.4944214896014203,
+        1.8975381292620193,
+        0.01861376469305931,
+        0.546493547650935,
+        -2.4452247547286765,
+        0.05,
+        -2.185991928370197,
+        2.6054384232315817,
+        -2.786686721530622
+      ],
+      "solution": {
+        "f1_total_value": 461,
+        "f2_total_energy_wh": 77.76155089573204,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 8,
+          "unserved_info_nodes": [
+            12,
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 467,
+      "f2_total_energy_wh": 82.30585677924486,
+      "objectives_normalized": [
+        0.006382978723404209,
+        0.21734775590347613
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -3.0890859322884032,
+        -0.32279055777281784,
+        0.07485480574906767,
+        -1.9708176055181788,
+        0.5885259424083316,
+        1.3656231039222066,
+        1.1497051388216302,
+        1.8975381292620193,
+        1.173908700488987,
+        0.5353747431902905,
+        1.5389465053825138,
+        0.08619075644624474,
+        -2.0708299367667773,
+        2.146635098749865,
+        -0.7081271078607649
+      ],
+      "solution": {
+        "f1_total_value": 467,
+        "f2_total_energy_wh": 82.30585677924486,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 9,
+          "unserved_info_nodes": [
+            14
+          ],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    },
+    {
+      "f1_total_value": 470,
+      "f2_total_energy_wh": 86.85339241827316,
+      "objectives_normalized": [
+        0.0,
+        0.22935658133475606
+      ],
+      "violation_h": 0,
+      "verify_errors": [],
+      "chromosome": [
+        -2.9675692077304245,
+        -0.32279055777281784,
+        0.04993163244590293,
+        -1.9708176055181788,
+        0.5885259424083316,
+        1.4944214896014203,
+        1.1497051388216302,
+        1.8975381292620193,
+        1.9720800689565592,
+        0.5353747431902905,
+        1.5389465053825138,
+        0.08619075644624474,
+        2.074920753247087,
+        2.146635098749865,
+        -0.7081271078607649
+      ],
+      "solution": {
+        "f1_total_value": 470,
+        "f2_total_energy_wh": 86.85339241827316,
+        "violation_h": 0,
+        "summary": {
+          "num_trucks_available": 1,
+          "num_trucks_used": 1,
+          "num_info_nodes": 10,
+          "num_info_nodes_served": 10,
+          "unserved_info_nodes": [],
+          "total_sorties": 2,
+          "total_drones_used": 1
+        }
+      }
+    }
+  ]
+}

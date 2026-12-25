@@ -14,8 +14,6 @@ Cập nhật 26/12/2026. Kết quả đã có được trình bày ở [bang_ket
 | Q6. Số UAV và dung lượng pin ảnh hưởng thế nào? | E6 | 2 |
 | Q7. Các lựa chọn khi huấn luyện PPO có quan trọng không? | E7 | 3 |
 
-Nếu thiếu thời gian, chỉ cần **E1–E3** là đủ cho các kết luận chính. Các thuật toán trong thư mục `baseline/` (GA, LNS, VNS) nằm ngoài phạm vi.
-
 ## 2. Hiện trạng
 
 | Kịch bản | Trạng thái | Phạm vi đã có | Vị trí |
@@ -28,8 +26,6 @@ Nếu thiếu thời gian, chỉ cần **E1–E3** là đủ cho các kết lu�
 | E5 | một phần | chỉ có 6 MOEA ở L/N300, seed 42, code moo cũ | `moo/result` |
 | E6 | chưa chạy | có dữ liệu: R = 2–6 (45 file), pin 1900–5100 mAh (36 file), cỡ L/N300 | `data/sens_R`, `data/sens_B` |
 | E7 | chưa chạy | – | – |
-
-Ngoài ra có MILP max f1 cho 45 instance cỡ S, đều tối ưu (`milp/result/f1`). Mạng chính là R2, `rl/outputs/ppo/checkpoints/best_rep.pt`.
 
 ## 3. Thiết lập chung
 
@@ -64,7 +60,7 @@ HV phụ thuộc mạnh vào phân bố, ví dụ ở L/N100 C cao gấp khoản
 
 ### 3.4 Seed và thống kê
 
-- **5 seed thuật toán (42–46)** cho các kịch bản chính. Seed này khác với seed trong tên instance. Chọn 5 thay vì 10 để dùng lại các lần chạy đã có. Ở L/N200, độ lệch chuẩn giữa các seed của PFG-MOEA (0,0003) nhỏ hơn nhiều so với khoảng cách tới phương pháp đề xuất (0,015).
+- **5 seed thuật toán (42–46)** cho các kịch bản chính. Seed này khác với seed trong tên instance. Chọn 5 thay vì 10 để dùng lại các lần chạy đã có. Ở L/N200, độ lệch chuẩn giữa các seed của PFG-MOEA (0,0008) nhỏ hơn nhiều so với khoảng cách tới phương pháp đề xuất (0,0076).
 - Với mỗi instance, lấy trung bình HV qua các seed, rồi so sánh cặp trên **15 instance mỗi cỡ**. Không gộp 75 cặp (instance, seed) như các mẫu độc lập.
 - Kiểm định Wilcoxon hai phía, α = 0,05, hiệu chỉnh Holm cho các so sánh trong cùng một cỡ.
 - Báo cáo trung bình ± độ lệch chuẩn giữa các seed, số thắng/thua/hòa (hòa khi HV lệch dưới 10⁻⁶), và chênh lệch HV trung bình. Không chỉ báo cáo p.
@@ -78,12 +74,12 @@ Mọi phương pháp trong một bảng thời gian phải chạy trên **cùng 
 | Mã | Việc cần làm | Cần cho |
 |---|---|---|
 | P1 | `exp_ppo_nsga2.py` đã có `--time-from`. Còn thiếu ở `rl/exp_moo_seeds.py`: `--time-limit`, `--time-from`, `--max-gen`, `--tag`. `--time-from` lấy thời gian của từng instance từ một cấu hình trong `rl/outputs/compare`; `--tag` tách thư mục kết quả để không bị bỏ qua vì file đã tồn tại. | E3, E5 |
-| P2 | **Xong**: `rl/log_to_moo.py` dựng lại file định dạng moo (không có lịch sử HV) từ log NSGA-II, PFG-MOEA seed 42–46, ghi vào `moo/result_seeds`. HV tính lại khớp HV trong log (lệch ≤ 5·10⁻⁶). | E1 |
+| P2 | **Không còn cần**: NSGA-II, PFG-MOEA cỡ S nay được chạy trực tiếp bằng `rl/exp_moo_seeds.py`, không dựng lại từ log bằng `rl/log_to_moo.py`. | E1 |
 | P3 | **Xong** (bản E1): `rl/summarize_e1.py` → `rl/outputs/e1/e1_summary.md`, `e1_hv_long.csv`: HV trung bình ± std, hạng, thắng/thua/hòa, Wilcoxon–Holm, theo phân bố. Bảng tổng hợp cho E1, E2a, E4: `rl/make_tables.py`. | mọi kịch bản |
 | P4 | Thêm `--data-root` vào hai script chạy hàng loạt. | E6 |
 | P5 | **Xong**: `milp/ortool.py --obj pareto` (ε-constraint). | E4 |
 
-**Lưu ý phiên bản code.** `moo/result` (5/12) do code moo cũ hơn tạo ra: cùng seed 42, HV của NSGA-II/PFG-MOEA lệch tới ~0,015 so với lần chạy bằng code hiện tại. Chỉ gộp vào một bảng các seed chạy bằng cùng phiên bản code. E1 vì vậy không dùng `moo/result`.
+**Lưu ý phiên bản code.** `moo/result` (5/12) do code moo cũ hơn tạo ra: cùng seed 42, HV của NSGA-II/PFG-MOEA lệch tới ~0,015 so với lần chạy bằng code hiện tại. Chỉ gộp vào một bảng các seed chạy bằng cùng phiên bản code. E1 không dùng `moo/result`; NSGA-II và PFG-MOEA ở cỡ S đã được chạy lại bằng code hiện tại (26/12).
 
 ## 5. Các kịch bản
 
@@ -137,7 +133,7 @@ python rl/exp_e2.py --seeds 42 43 44 45 46 --report     # chỉ in bảng và gh
 
 ### E3. Cùng thời gian chạy
 
-**Mục đích.** Phương pháp đề xuất chậm hơn PFG-MOEA 12–19 lần khi chạy cùng số thế hệ. Kết quả hiện có chỉ cho thấy nó thắng khi bị cắt ở thời gian của MOEA. Kịch bản này kiểm tra chiều ngược lại: cho MOEA chạy **bằng thời gian của phương pháp đề xuất**.
+**Mục đích.** Khi chạy cùng số thế hệ, phương pháp đề xuất tốn thời gian gấp khoảng 1–2 lần PFG-MOEA và 1,6–8 lần NSGA-III (bảng 9, đo ở các tải máy khác nhau). Kết quả hiện có chỉ so ở cùng số thế hệ, chưa so ở cùng thời gian. Kịch bản này cho MOEA chạy **bằng thời gian của phương pháp đề xuất**.
 
 - **Dữ liệu**: S/N30, L/N100, L/N200 (45 instance).
 - **Phương pháp**: Đề xuất (O1–O5), PFG-MOEA (MOEA mạnh nhất), NSGA-II (cùng khung với đề xuất). 3 seed (42–44).

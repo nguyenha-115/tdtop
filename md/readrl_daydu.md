@@ -306,7 +306,7 @@ Phép cắt ρ giữ cho chính sách mới không lệch quá xa chính sách �
 | `best.pt` | val_HV | 550 | 0,7590 |
 | `last.pt` | vòng cuối | 800 | 0,7532 |
 
-`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([tang_dong_gop_ppo.md](tang_dong_gop_ppo.md)), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
+`best_rep.pt` được chọn làm mạng chính vì cho kết quả tốt nhất khi chạy trong PPOPS ([bang_ket_qua.md](bang_ket_qua.md) bảng 6), không phải vì val_REP: val_REP không phản ánh đúng tác dụng trong PPOPS, lần huấn luyện sau nên dùng `--val-entry`. File checkpoint có lưu tham số huấn luyện (`train_args`).
 
 **Tùy chọn huấn luyện**, mặc định tắt và không có trong cấu hình trên:
 
